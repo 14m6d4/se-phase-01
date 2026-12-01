@@ -47,7 +47,9 @@ jobs:
         run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/trivy-cache
+          path: |
+            ${{ runner.temp }}/trivy-cache/db
+            ${{ runner.temp }}/trivy-cache/java-db
           key: trivy-db-${{ runner.os }}-${{ steps.trivy-date.outputs.day }}
           restore-keys: trivy-db-${{ runner.os }}-
       - name: Download Trivy databases
