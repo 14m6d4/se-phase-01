@@ -77,11 +77,14 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         }
       },
@@ -129,19 +132,22 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearerAuth": [ ]
           }
         ]
       },
@@ -169,25 +175,28 @@
           "204": {
             "description": "No Content"
           },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearerAuth": [ ]
           }
         ]
       }
@@ -227,11 +236,14 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         }
       },
@@ -279,19 +291,22 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearerAuth": [ ]
           }
         ]
       },
@@ -319,25 +334,28 @@
           "204": {
             "description": "No Content"
           },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearerAuth": [ ]
           }
         ]
       }
@@ -399,11 +417,14 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         }
       },
@@ -435,25 +456,28 @@
               }
             }
           },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearerAuth": [ ]
           }
         ]
       }
@@ -500,25 +524,28 @@
               }
             }
           },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearerAuth": [ ]
           }
         ]
       }
@@ -538,8 +565,8 @@
             "description": "Zero-based page index.",
             "required": false,
             "schema": {
-              "type": "string",
-              "default": "0",
+              "type": "integer",
+              "default": 0,
               "maximum": 100000,
               "minimum": 0
             },
@@ -548,11 +575,11 @@
           {
             "name": "size",
             "in": "query",
-            "description": "Maximum number of items per page (1–100).",
+            "description": "Maximum number of items per page (1-100).",
             "required": false,
             "schema": {
-              "type": "string",
-              "default": "20",
+              "type": "integer",
+              "default": 20,
               "maximum": 100,
               "minimum": 1
             },
@@ -573,11 +600,14 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         }
       },
@@ -612,16 +642,19 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearerAuth": [ ]
           }
         ]
       }
@@ -651,16 +684,19 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearerAuth": [ ]
           }
         ]
       }
@@ -680,8 +716,8 @@
             "description": "Zero-based page index.",
             "required": false,
             "schema": {
-              "type": "string",
-              "default": "0",
+              "type": "integer",
+              "default": 0,
               "maximum": 100000,
               "minimum": 0
             },
@@ -690,11 +726,11 @@
           {
             "name": "size",
             "in": "query",
-            "description": "Maximum number of items per page (1–100).",
+            "description": "Maximum number of items per page (1-100).",
             "required": false,
             "schema": {
-              "type": "string",
-              "default": "20",
+              "type": "integer",
+              "default": 20,
               "maximum": 100,
               "minimum": 1
             },
@@ -715,11 +751,14 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         }
       },
@@ -754,16 +793,19 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearerAuth": [ ]
           }
         ]
       }
@@ -806,11 +848,14 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         }
       },
@@ -819,7 +864,7 @@
           "Auditoriums"
         ],
         "summary": "Create an auditorium",
-        "description": "Creates an auditorium under an existing cinema. Its name must be unique within that cinema. Rows are A–Z (1–26); each row has a positive seat count. VIP and couple rows must refer to distinct valid row letters. Missing cinema returns 404 and a duplicate name returns 409. Requires ADMIN.",
+        "description": "Creates an auditorium under an existing cinema. Its name must be unique within that cinema. Rows are A-Z (1-26); each row has a positive seat count. VIP and couple rows must refer to distinct valid row letters. Missing cinema returns 404 and a duplicate name returns 409. Requires ADMIN.",
         "operationId": "create_3",
         "parameters": [
           {
@@ -855,25 +900,28 @@
               }
             }
           },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearerAuth": [ ]
           }
         ]
       }
@@ -893,8 +941,8 @@
             "description": "Zero-based page index.",
             "required": false,
             "schema": {
-              "type": "string",
-              "default": "0",
+              "type": "integer",
+              "default": 0,
               "maximum": 100000,
               "minimum": 0
             },
@@ -903,11 +951,11 @@
           {
             "name": "size",
             "in": "query",
-            "description": "Maximum number of items per page (1–100).",
+            "description": "Maximum number of items per page (1-100).",
             "required": false,
             "schema": {
-              "type": "string",
-              "default": "20",
+              "type": "integer",
+              "default": 20,
               "maximum": 100,
               "minimum": 1
             },
@@ -931,16 +979,19 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearerAuth": [ ]
           }
         ]
       },
@@ -949,7 +1000,7 @@
           "Bookings"
         ],
         "summary": "Book seats",
-        "description": "Creates a 10-minute Pending hold for 1–8 unique seats in a future, non-cancelled showtime. Customers can have at most one live Pending booking; taken seats, cancelled/started showtimes, or an existing hold cause 409. Duplicate IDs or seats outside its auditorium are 400; an unknown showtime is 404. Requires CUSTOMER.",
+        "description": "Creates a 10-minute Pending hold for 1-8 unique seats in a future, non-cancelled showtime. Customers can have at most one live Pending booking; taken seats, cancelled/started showtimes, or an existing hold cause 409. Duplicate IDs or seats outside its auditorium are 400; an unknown showtime is 404. Requires CUSTOMER.",
         "operationId": "book",
         "requestBody": {
           "content": {
@@ -972,25 +1023,28 @@
               }
             }
           },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearerAuth": [ ]
           }
         ]
       }
@@ -1018,7 +1072,7 @@
           {
             "name": "Idempotency-Key",
             "in": "header",
-            "description": "Optional client-generated idempotency key (1–128 characters) to safely retry payment.",
+            "description": "Optional client-generated idempotency key (1-128 characters) to safely retry payment.",
             "required": false,
             "schema": {
               "type": "string",
@@ -1039,25 +1093,28 @@
               }
             }
           },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearerAuth": [ ]
           }
         ]
       }
@@ -1068,7 +1125,7 @@
           "Accounts"
         ],
         "summary": "Register a customer account",
-        "description": "Public self-registration creates a CUSTOMER account. Email addresses are normalized; an existing email returns 409. The password must contain at least 8 characters.",
+        "description": "Public self-registration creates a CUSTOMER account. Email addresses are normalized; an existing email returns 409. The password must contain at least 8 characters and at most 72 UTF-8 bytes.",
         "operationId": "register",
         "requestBody": {
           "content": {
@@ -1123,6 +1180,9 @@
           },
           "409": {
             "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         }
       }
@@ -1156,11 +1216,14 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         }
       }
@@ -1186,16 +1249,19 @@
           "204": {
             "description": "No Content"
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearerAuth": [ ]
           }
         ]
       }
@@ -1229,11 +1295,14 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "400": {
             "$ref": "#/components/responses/LoginBadRequest"
           },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         }
       }
@@ -1253,8 +1322,8 @@
             "description": "Zero-based page index.",
             "required": false,
             "schema": {
-              "type": "string",
-              "default": "0",
+              "type": "integer",
+              "default": 0,
               "maximum": 100000,
               "minimum": 0
             },
@@ -1266,8 +1335,8 @@
             "description": "Maximum number of items per page (1-100).",
             "required": false,
             "schema": {
-              "type": "string",
-              "default": "20",
+              "type": "integer",
+              "default": 20,
               "maximum": 100,
               "minimum": 1
             },
@@ -1291,16 +1360,19 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearerAuth": [ ]
           }
         ]
       },
@@ -1335,19 +1407,22 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearerAuth": [ ]
           }
         ]
       }
@@ -1387,11 +1462,14 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         }
       },
@@ -1419,25 +1497,28 @@
           "204": {
             "description": "No Content"
           },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearerAuth": [ ]
           }
         ]
       }
@@ -1477,17 +1558,20 @@
               }
             }
           },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         }
       }
@@ -1511,16 +1595,19 @@
               }
             }
           },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearerAuth": [ ]
           }
         ]
       }
@@ -1560,19 +1647,22 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearerAuth": [ ]
           }
         ]
       },
@@ -1600,25 +1690,28 @@
           "204": {
             "description": "No Content"
           },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearerAuth": [ ]
           }
         ]
       }
@@ -1658,11 +1751,14 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         }
       },
@@ -1690,25 +1786,28 @@
           "204": {
             "description": "No Content"
           },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "409": {
-            "$ref": "#/components/responses/Conflict"
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearerAuth": [ ]
           }
         ]
       }
@@ -1728,8 +1827,8 @@
             "description": "Zero-based page index.",
             "required": false,
             "schema": {
-              "type": "string",
-              "default": "0",
+              "type": "integer",
+              "default": 0,
               "maximum": 100000,
               "minimum": 0
             },
@@ -1741,8 +1840,8 @@
             "description": "Maximum number of items per page (1-100).",
             "required": false,
             "schema": {
-              "type": "string",
-              "default": "20",
+              "type": "integer",
+              "default": 20,
               "maximum": 100,
               "minimum": 1
             },
@@ -1830,16 +1929,19 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           }
         },
         "security": [
           {
-            "bearerAuth": []
+            "bearerAuth": [ ]
           }
         ]
       }
@@ -2123,6 +2225,31 @@
       },
       "CancellationRequest": {
         "type": "object",
+        "if": {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "const": "OTHER"
+            }
+          },
+          "required": [
+            "reason"
+          ]
+        },
+        "then": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1,
+              "pattern": ".*\\S.*"
+            }
+          },
+          "required": [
+            "note"
+          ]
+        },
         "properties": {
           "reason": {
             "type": "string",
@@ -2137,7 +2264,7 @@
           },
           "note": {
             "type": "string",
-            "description": "Optional note (0–200 characters); required when reason is OTHER.",
+            "description": "Optional note (0-200 characters); required when reason is OTHER.",
             "example": "Projector failure",
             "maxLength": 200
           }
@@ -2157,8 +2284,9 @@
           },
           "newPassword": {
             "type": "string",
-            "description": "New password with a minimum length of 8 characters.",
+            "description": "New password with a minimum length of 8 characters and at most 72 UTF-8 bytes.",
             "example": "newCorrectHorseBatteryStaple",
+            "maxLength": 72,
             "minLength": 8
           }
         },
@@ -2179,7 +2307,7 @@
           "rows": {
             "type": "integer",
             "format": "int32",
-            "description": "Lettered rows A–Z; choose 1 to 26 rows.",
+            "description": "Lettered rows A-Z; choose 1 to 26 rows.",
             "example": 12,
             "maximum": 26,
             "minimum": 1
@@ -2301,7 +2429,7 @@
           },
           "seatIds": {
             "type": "array",
-            "description": "Choose 1–8 unique seat IDs for this showtime.",
+            "description": "Choose 1-8 unique seat IDs for this showtime.",
             "items": {
               "type": "string",
               "format": "uuid",
@@ -2402,8 +2530,9 @@
           },
           "password": {
             "type": "string",
-            "description": "Password with a minimum length of 8 characters.",
+            "description": "Password with a minimum length of 8 characters and at most 72 UTF-8 bytes.",
             "example": "correctHorseBatteryStaple",
+            "maxLength": 72,
             "minLength": 8
           },
           "fullName": {
@@ -2526,8 +2655,9 @@
           },
           "password": {
             "type": "string",
-            "description": "Password with a minimum length of 8 characters.",
+            "description": "Password with a minimum length of 8 characters and at most 72 UTF-8 bytes.",
             "example": "correctHorseBatteryStaple",
+            "maxLength": 72,
             "minLength": 8
           },
           "fullName": {
@@ -2646,7 +2776,7 @@
           },
           "details": {
             "type": "object",
-            "additionalProperties": {},
+            "additionalProperties": { },
             "description": "Structured action metadata captured at the time of the operation."
           },
           "createdAt": {
@@ -2729,14 +2859,23 @@
                   "detail": "Request body contains an invalid value.",
                   "errors": [
                     {
-                      "message": "Allowed values are [EQUIPMENT_FAILURE, POWER_OUTAGE, EMERGENCY, OTHER].",
-                      "field": "reason"
+                      "field": "reason",
+                      "message": "Allowed values are [EQUIPMENT_FAILURE, POWER_OUTAGE, EMERGENCY, OTHER]."
                     }
                   ]
                 }
               },
-              "invalidDate": {
-                "summary": "Invalid date",
+              "cancellationNote": {
+                "summary": "Cancellation note too long",
+                "value": {
+                  "type": "about:blank",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "detail": "A cancellation note has at most 200 characters"
+                }
+              },
+              "invalidUuid": {
+                "summary": "Invalid UUID",
                 "value": {
                   "type": "about:blank",
                   "title": "Bad Request",
@@ -2744,32 +2883,56 @@
                   "detail": "A request value has an invalid type.",
                   "errors": [
                     {
-                      "message": "Must be an ISO-8601 date (yyyy-MM-dd).",
-                      "field": "date"
+                      "field": "id",
+                      "message": "Must be a valid UUID."
                     }
                   ]
                 }
               },
-              "unreadableBody": {
-                "summary": "Unreadable body",
+              "fieldValidation": {
+                "summary": "Bean validation",
                 "value": {
                   "type": "about:blank",
                   "title": "Bad Request",
                   "status": 400,
-                  "detail": "Request body could not be read."
-                }
-              },
-              "invalidEnum": {
-                "summary": "Unknown enum value",
-                "value": {
-                  "type": "about:blank",
-                  "title": "Bad Request",
-                  "status": 400,
-                  "detail": "Request body contains an invalid value.",
+                  "detail": "Request validation failed.",
                   "errors": [
                     {
-                      "message": "Allowed values are [P, K, T13, T16, T18].",
-                      "field": "ageRating"
+                      "field": "name",
+                      "message": "Name is required"
+                    }
+                  ]
+                }
+              },
+              "businessRule": {
+                "summary": "Invalid base price",
+                "value": {
+                  "type": "about:blank",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "detail": "Base price must be positive"
+                }
+              },
+              "invalidLayout": {
+                "summary": "Invalid layout",
+                "value": {
+                  "type": "about:blank",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "detail": "Seat layout is not allowed"
+                }
+              },
+              "invalidPagination": {
+                "summary": "Invalid pagination parameter",
+                "value": {
+                  "type": "about:blank",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "detail": "Request validation failed.",
+                  "errors": [
+                    {
+                      "field": "size",
+                      "message": "Size must be at most 100"
                     }
                   ]
                 }
@@ -2783,56 +2946,32 @@
                   "detail": "Duplicate seatIds"
                 }
               },
-              "invalidPagination": {
-                "summary": "Invalid pagination parameter",
+              "invalidEnum": {
+                "summary": "Unknown enum value",
                 "value": {
                   "type": "about:blank",
                   "title": "Bad Request",
                   "status": 400,
-                  "detail": "Request validation failed.",
+                  "detail": "Request body contains an invalid value.",
                   "errors": [
                     {
-                      "message": "Size must be at most 100",
-                      "field": "size"
+                      "field": "ageRating",
+                      "message": "Allowed values are [P, K, T13, T16, T18]."
                     }
                   ]
                 }
               },
-              "invalidLayout": {
-                "summary": "Invalid layout",
+              "unreadableBody": {
+                "summary": "Unreadable body",
                 "value": {
                   "type": "about:blank",
                   "title": "Bad Request",
                   "status": 400,
-                  "detail": "Seat layout is not allowed"
+                  "detail": "Request body could not be read."
                 }
               },
-              "businessRule": {
-                "summary": "Invalid base price",
-                "value": {
-                  "type": "about:blank",
-                  "title": "Bad Request",
-                  "status": 400,
-                  "detail": "Base price must be positive"
-                }
-              },
-              "fieldValidation": {
-                "summary": "Bean validation",
-                "value": {
-                  "type": "about:blank",
-                  "title": "Bad Request",
-                  "status": 400,
-                  "detail": "Request validation failed.",
-                  "errors": [
-                    {
-                      "message": "Name is required",
-                      "field": "name"
-                    }
-                  ]
-                }
-              },
-              "invalidUuid": {
-                "summary": "Invalid UUID",
+              "invalidDate": {
+                "summary": "Invalid date",
                 "value": {
                   "type": "about:blank",
                   "title": "Bad Request",
@@ -2840,19 +2979,10 @@
                   "detail": "A request value has an invalid type.",
                   "errors": [
                     {
-                      "message": "Must be a valid UUID.",
-                      "field": "id"
+                      "field": "date",
+                      "message": "Must be an ISO-8601 date (yyyy-MM-dd)."
                     }
                   ]
-                }
-              },
-              "cancellationNote": {
-                "summary": "Cancellation note too long",
-                "value": {
-                  "type": "about:blank",
-                  "title": "Bad Request",
-                  "status": 400,
-                  "detail": "A cancellation note has at most 200 characters"
                 }
               }
             }
@@ -2888,6 +3018,14 @@
               "$ref": "#/components/schemas/ValidationProblem"
             },
             "examples": {
+              "invalidBearer": {
+                "summary": "Invalid bearer token",
+                "value": {
+                  "type": "about:blank",
+                  "title": "Unauthorized",
+                  "status": 401
+                }
+              },
               "invalidCredentials": {
                 "summary": "Invalid email or password",
                 "value": {
@@ -2895,14 +3033,6 @@
                   "title": "Unauthorized",
                   "status": 401,
                   "detail": "Invalid email or password"
-                }
-              },
-              "invalidBearer": {
-                "summary": "Invalid bearer token",
-                "value": {
-                  "type": "about:blank",
-                  "title": "Unauthorized",
-                  "status": 401
                 }
               }
             }
@@ -2937,15 +3067,6 @@
               "$ref": "#/components/schemas/ValidationProblem"
             },
             "examples": {
-              "auditorium": {
-                "summary": "Auditorium not found",
-                "value": {
-                  "type": "about:blank",
-                  "title": "Not Found",
-                  "status": 404,
-                  "detail": "Auditorium not found"
-                }
-              },
               "showtime": {
                 "summary": "Showtime not found",
                 "value": {
@@ -2955,22 +3076,22 @@
                   "detail": "Showtime not found"
                 }
               },
-              "cinema": {
-                "summary": "Cinema not found",
+              "auditorium": {
+                "summary": "Auditorium not found",
                 "value": {
                   "type": "about:blank",
                   "title": "Not Found",
                   "status": 404,
-                  "detail": "Cinema not found"
+                  "detail": "Auditorium not found"
                 }
               },
-              "account": {
-                "summary": "Account not found",
+              "booking": {
+                "summary": "Booking not found",
                 "value": {
                   "type": "about:blank",
                   "title": "Not Found",
                   "status": 404,
-                  "detail": "Account not found"
+                  "detail": "Booking not found"
                 }
               },
               "movie": {
@@ -2982,13 +3103,22 @@
                   "detail": "Movie not found"
                 }
               },
-              "booking": {
-                "summary": "Booking not found",
+              "account": {
+                "summary": "Account not found",
                 "value": {
                   "type": "about:blank",
                   "title": "Not Found",
                   "status": 404,
-                  "detail": "Booking not found"
+                  "detail": "Account not found"
+                }
+              },
+              "cinema": {
+                "summary": "Cinema not found",
+                "value": {
+                  "type": "about:blank",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "Cinema not found"
                 }
               }
             }
@@ -3003,13 +3133,13 @@
               "$ref": "#/components/schemas/ValidationProblem"
             },
             "examples": {
-              "auditoriumNameTaken": {
-                "summary": "Auditorium name is already used",
+              "showtimeHasBookings": {
+                "summary": "Showtime has bookings",
                 "value": {
                   "type": "about:blank",
                   "title": "Conflict",
                   "status": 409,
-                  "detail": "Auditorium name is already used in this Cinema"
+                  "detail": "Showtime has Bookings"
                 }
               },
               "cinemaHasAuditoriums": {
@@ -3021,31 +3151,58 @@
                   "detail": "Cinema has Auditoriums"
                 }
               },
-              "showtimeHasBookings": {
-                "summary": "Showtime has bookings",
+              "auditoriumNameTaken": {
+                "summary": "Auditorium name is already used",
                 "value": {
                   "type": "about:blank",
                   "title": "Conflict",
                   "status": 409,
-                  "detail": "Showtime has Bookings"
+                  "detail": "Auditorium name is already used in this Cinema"
                 }
               },
-              "bookingState": {
-                "summary": "Booking cannot be paid",
+              "resourceConflict": {
+                "summary": "Showtime already cancelled",
                 "value": {
                   "type": "about:blank",
                   "title": "Conflict",
                   "status": 409,
-                  "detail": "Booking is EXPIRED, only a Pending Booking can be paid"
+                  "detail": "Showtime is Cancelled"
                 }
               },
-              "bookingPending": {
-                "summary": "Customer has a pending booking",
+              "movieHasShowtimes": {
+                "summary": "Movie has showtimes",
                 "value": {
                   "type": "about:blank",
                   "title": "Conflict",
                   "status": 409,
-                  "detail": "Customer already has a Pending Booking 550e8400-e29b-41d4-a716-446655440000"
+                  "detail": "Movie has Showtimes"
+                }
+              },
+              "emailTaken": {
+                "summary": "Email already registered",
+                "value": {
+                  "type": "about:blank",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "Email already registered"
+                }
+              },
+              "cancellationConflict": {
+                "summary": "Showtime cancellation conflict",
+                "value": {
+                  "type": "about:blank",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "Showtime is already Cancelled or has ended"
+                }
+              },
+              "auditoriumHasShowtimes": {
+                "summary": "Auditorium has showtimes",
+                "value": {
+                  "type": "about:blank",
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "Auditorium has Showtimes"
                 }
               },
               "seatTaken": {
@@ -3060,49 +3217,53 @@
                   ]
                 }
               },
-              "auditoriumHasShowtimes": {
-                "summary": "Auditorium has showtimes",
+              "bookingPending": {
+                "summary": "Customer has a pending booking",
                 "value": {
                   "type": "about:blank",
                   "title": "Conflict",
                   "status": 409,
-                  "detail": "Auditorium has Showtimes"
+                  "detail": "Customer already has a Pending Booking 550e8400-e29b-41d4-a716-446655440000"
                 }
               },
-              "cancellationConflict": {
-                "summary": "Showtime cancellation conflict",
+              "bookingState": {
+                "summary": "Booking cannot be paid",
                 "value": {
                   "type": "about:blank",
                   "title": "Conflict",
                   "status": 409,
-                  "detail": "Showtime is already Cancelled or has ended"
+                  "detail": "Booking is EXPIRED, only a Pending Booking can be paid"
                 }
-              },
-              "emailTaken": {
-                "summary": "Email already registered",
+              }
+            }
+          }
+        }
+      },
+      "TooManyRequests": {
+        "description": "Rate limit exceeded. Retry after the delay in Retry-After.",
+        "headers": {
+          "Retry-After": {
+            "description": "Number of seconds to wait before retrying.",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "example": 60
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ValidationProblem"
+            },
+            "examples": {
+              "rateLimited": {
+                "summary": "Rate limit exceeded",
                 "value": {
                   "type": "about:blank",
-                  "title": "Conflict",
-                  "status": 409,
-                  "detail": "Email already registered"
-                }
-              },
-              "movieHasShowtimes": {
-                "summary": "Movie has showtimes",
-                "value": {
-                  "type": "about:blank",
-                  "title": "Conflict",
-                  "status": 409,
-                  "detail": "Movie has Showtimes"
-                }
-              },
-              "resourceConflict": {
-                "summary": "Showtime already cancelled",
-                "value": {
-                  "type": "about:blank",
-                  "title": "Conflict",
-                  "status": 409,
-                  "detail": "Showtime is Cancelled"
+                  "title": "Too Many Requests",
+                  "status": 429,
+                  "detail": "Too many requests. Please retry after 60 seconds."
                 }
               }
             }

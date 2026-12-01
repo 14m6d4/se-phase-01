@@ -36,6 +36,8 @@ import org.springframework.security.oauth2.server.resource.web.authentication.Be
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.firewall.HttpFirewall;
+import org.springframework.security.web.firewall.StrictHttpFirewall;
 import vn.edu.uet.cinema.business.account.InMemoryTokenBlacklist;
 import vn.edu.uet.cinema.business.account.PasswordHasher;
 import vn.edu.uet.cinema.business.account.TokenBlacklist;
@@ -124,6 +126,14 @@ public class SecurityConfig {
 		FilterRegistrationBean<RateLimitingFilter> registration = new FilterRegistrationBean<>(filter);
 		registration.setEnabled(false);
 		return registration;
+	}
+
+	/** Allows QUERY alongside standard HTTP methods so Spring MVC returns 405 Method Not Allowed with Allow, while keeping TRACE/TRACK/CONNECT blocked. */
+	@Bean
+	HttpFirewall httpFirewall() {
+		StrictHttpFirewall firewall = new StrictHttpFirewall();
+		firewall.setAllowedHttpMethods(java.util.Set.of("DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT", "QUERY"));
+		return firewall;
 	}
 
 	@Bean

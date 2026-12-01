@@ -59,7 +59,7 @@ class RegistrationPasswordLimitTest {
 		Schema<?> customizedPassword = (Schema<?>) openApi.getComponents().getSchemas()
 			.get("RegisterRequest").getProperties().get("password");
 		assertThat(customizedPassword.getMinLength()).isEqualTo(8);
-		assertThat(customizedPassword.getMaxLength()).isNull();
+		assertThat(customizedPassword.getMaxLength()).isEqualTo(72);
 		Schema<?> problem = openApi.getComponents().getSchemas().get("ValidationProblem");
 		assertThat(problem.getRequired()).containsExactlyInAnyOrder("title", "status");
 		assertThat(((Schema<?>) problem.getProperties().get("type")).getDefault()).isEqualTo("about:blank");

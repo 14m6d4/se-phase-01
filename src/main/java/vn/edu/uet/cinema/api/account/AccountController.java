@@ -55,7 +55,8 @@ class AccountController {
 
 	@PostMapping("/api/auth/register")
 	@Operation(summary = "Register a customer account", description = "Public self-registration creates a CUSTOMER account. "
-		+ "Email addresses are normalized; an existing email returns 409. The password must contain at least 8 characters.")
+		+ "Email addresses are normalized; an existing email returns 409. The password must contain at least 8 characters "
+		+ "and at most 72 UTF-8 bytes.")
 	@ResponseStatus(HttpStatus.CREATED)
 	@ApiResponse(responseCode = "400", description = "The request contains invalid fields.",
 		content = @Content(mediaType = "application/problem+json",
@@ -153,11 +154,11 @@ class AccountController {
 	@SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
 	ResponseEntity<List<AccountResponse>> listAdmins(
 		@Parameter(description = "Zero-based page index.", example = "0",
-			schema = @Schema(minimum = "0", maximum = "100000", defaultValue = "0"))
+			schema = @Schema(type = "integer", minimum = "0", maximum = "100000", defaultValue = "0"))
 		@RequestParam(defaultValue = "0") @Min(value = 0, message = "Page must be 0 or greater")
 		@Max(value = PageQuery.MAX_PAGE, message = "Page must be at most 100000") int page,
 		@Parameter(description = "Maximum number of items per page (1-100).", example = "20",
-			schema = @Schema(minimum = "1", maximum = "100", defaultValue = "20"))
+			schema = @Schema(type = "integer", minimum = "1", maximum = "100", defaultValue = "20"))
 		@RequestParam(defaultValue = "20") @Min(value = 1, message = "Size must be at least 1")
 		@Max(value = PageQuery.MAX_SIZE, message = "Size must be at most 100") int size) {
 		return PaginationHeaders.ok(accounts.listAdmins(new PageQuery(page, size)), AccountResponse::from);
@@ -171,8 +172,8 @@ class AccountController {
 			example = "alice@example.com") String email,
 		@NotBlank(message = "Password is required")
 		@Size(min = 8, message = "Password must be at least 8 characters") @RegistrationPasswordLimit
-		@Schema(description = "Password with a minimum length of 8 characters.", minLength = 8,
-			example = "correctHorseBatteryStaple") String password,
+		@Schema(description = "Password with a minimum length of 8 characters and at most 72 UTF-8 bytes.", minLength = 8,
+			maxLength = 72, example = "correctHorseBatteryStaple") String password,
 		@NotBlank(message = "Full name is required") @Size(max = 255, message = "Full name is not allowed")
 		@Schema(description = "Customer's nonblank full name.", minLength = 1, example = "Alice Nguyen") String fullName) {
 	}
@@ -184,8 +185,8 @@ class AccountController {
 			example = "ops-admin@cinema.local") String email,
 		@NotBlank(message = "Password is required")
 		@Size(min = 8, message = "Password must be at least 8 characters") @RegistrationPasswordLimit
-		@Schema(description = "Password with a minimum length of 8 characters.", minLength = 8,
-			example = "correctHorseBatteryStaple") String password,
+		@Schema(description = "Password with a minimum length of 8 characters and at most 72 UTF-8 bytes.", minLength = 8,
+			maxLength = 72, example = "correctHorseBatteryStaple") String password,
 		@NotBlank(message = "Full name is required") @Size(max = 255, message = "Full name is not allowed")
 		@Schema(description = "Admin's nonblank full name.", minLength = 1, example = "Operations Admin") String fullName) {
 	}
@@ -197,8 +198,8 @@ class AccountController {
 			example = "correctHorseBatteryStaple") String currentPassword,
 		@NotBlank(message = "New password is required")
 		@Size(min = 8, message = "Password must be at least 8 characters") @RegistrationPasswordLimit
-		@Schema(description = "New password with a minimum length of 8 characters.", minLength = 8,
-			example = "newCorrectHorseBatteryStaple") String newPassword) {
+		@Schema(description = "New password with a minimum length of 8 characters and at most 72 UTF-8 bytes.",
+			minLength = 8, maxLength = 72, example = "newCorrectHorseBatteryStaple") String newPassword) {
 	}
 
 	record LoginRequest(@NotBlank @Schema(description = "Registered email address.", minLength = 1,

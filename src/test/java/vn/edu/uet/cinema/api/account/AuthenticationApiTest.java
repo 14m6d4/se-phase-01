@@ -211,7 +211,7 @@ class AuthenticationApiTest {
 			.andExpect(jsonPath("$.components.schemas.ValidationProblem.properties.errors.items.properties.message.type")
 				.value("string"))
 			.andExpect(jsonPath("$.components.schemas.RegisterRequest.properties.password.minLength").value(8))
-			.andExpect(jsonPath("$.components.schemas.RegisterRequest.properties.password.maxLength").doesNotExist())
+			.andExpect(jsonPath("$.components.schemas.RegisterRequest.properties.password.maxLength").value(72))
 			.andExpect(jsonPath("$.components.schemas.RegisterRequest.properties.email.maxLength").doesNotExist())
 			.andExpect(jsonPath("$.components.schemas.RegisterRequest.properties.fullName.maxLength").doesNotExist())
 			.andExpect(jsonPath("$.components.schemas.CinemaRequest.properties.name.maxLength").doesNotExist())
