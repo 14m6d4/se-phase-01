@@ -128,11 +128,11 @@ public class SecurityConfig {
 		return registration;
 	}
 
-	/** Lets undeclared HTTP methods (e.g. QUERY) reach Spring MVC so it responds with 405 Method Not Allowed and Allow. */
+	/** Allows QUERY alongside standard HTTP methods so Spring MVC returns 405 Method Not Allowed with Allow, while keeping TRACE/TRACK/CONNECT blocked. */
 	@Bean
 	HttpFirewall httpFirewall() {
 		StrictHttpFirewall firewall = new StrictHttpFirewall();
-		firewall.setUnsafeAllowAnyHttpMethod(true);
+		firewall.setAllowedHttpMethods(java.util.Set.of("DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT", "QUERY"));
 		return firewall;
 	}
 

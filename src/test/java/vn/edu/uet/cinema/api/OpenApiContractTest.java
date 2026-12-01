@@ -127,7 +127,12 @@ class OpenApiContractTest {
 			.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
 		tools.jackson.databind.ObjectMapper mapper = new tools.jackson.databind.ObjectMapper();
 		Object tree = mapper.readValue(raw, Object.class);
-		String formatted = mapper.writerWithDefaultPrettyPrinter().writeValueAsString(tree) + "\n";
+		tools.jackson.core.util.DefaultPrettyPrinter printer = new tools.jackson.core.util.DefaultPrettyPrinter(
+			tools.jackson.core.util.Separators.createDefaultInstance()
+				.withObjectNameValueSpacing(tools.jackson.core.util.Separators.Spacing.AFTER));
+		printer.indentArraysWith(new tools.jackson.core.util.DefaultIndenter("  ", "\n"));
+		printer.indentObjectsWith(new tools.jackson.core.util.DefaultIndenter("  ", "\n"));
+		String formatted = mapper.writer().with(printer).writeValueAsString(tree) + "\n";
 		java.nio.file.Path specPath = java.nio.file.Path.of("docs/openapi.json");
 		if (Boolean.getBoolean("updateOpenApiSpec")) {
 			java.nio.file.Files.writeString(specPath, formatted, java.nio.charset.StandardCharsets.UTF_8);
@@ -139,6 +144,14 @@ class OpenApiContractTest {
 		assertThat(JsonPath.<String>read(committed, "$.paths['/api/movies'].get.parameters[0].schema.type"))
 			.isEqualTo("integer");
 		assertThat(JsonPath.<String>read(committed, "$.paths['/api/movies'].get.parameters[1].schema.type"))
+			.isEqualTo("integer");
+		assertThat(JsonPath.<String>read(committed, "$.paths['/api/admin/accounts'].get.parameters[0].schema.type"))
+			.isEqualTo("integer");
+		assertThat(JsonPath.<String>read(committed, "$.paths['/api/admin/accounts'].get.parameters[1].schema.type"))
+			.isEqualTo("integer");
+		assertThat(JsonPath.<String>read(committed, "$.paths['/api/admin/audit-logs'].get.parameters[0].schema.type"))
+			.isEqualTo("integer");
+		assertThat(JsonPath.<String>read(committed, "$.paths['/api/admin/audit-logs'].get.parameters[1].schema.type"))
 			.isEqualTo("integer");
 		assertThat(JsonPath.<Object>read(committed, "$.components.schemas.CancellationRequest.if")).isNotNull();
 		assertThat(JsonPath.<Object>read(committed, "$.components.schemas.CancellationRequest.then")).isNotNull();
@@ -263,12 +276,11 @@ class OpenApiContractTest {
 			.satisfies(value -> {
 				Map<String, Object> password = map(value);
 				assertThat(password.get("minLength")).isEqualTo(8);
-				assertThat(password).doesNotContainKey("maxLength").containsKey("example");
+				assertThat(password.get("maxLength")).isEqualTo(72);
+				assertThat(password).containsKey("example");
 			});
 		assertNoStorageCeilings(schemas, "RegisterRequest", "email", "fullName");
-		assertNoStorageCeilings(schemas, "RegisterRequest", "password");
-		assertNoStorageCeilings(schemas, "CreateAdminRequest", "email", "password", "fullName");
-		assertNoStorageCeilings(schemas, "ChangePasswordRequest", "newPassword");
+		assertNoStorageCeilings(schemas, "CreateAdminRequest", "email", "fullName");
 		assertNoStorageCeilings(schemas, "CinemaRequest", "name", "address");
 		assertNoStorageCeilings(schemas, "AuditoriumRequest", "name");
 		assertNoStorageCeilings(schemas, "MovieRequest", "title", "genre", "description", "posterUrl");
@@ -277,8 +289,10 @@ class OpenApiContractTest {
 		assertProperty(schemas, "CreateAdminRequest", "email", "minLength", 1);
 		assertProperty(schemas, "CreateAdminRequest", "fullName", "minLength", 1);
 		assertProperty(schemas, "CreateAdminRequest", "password", "minLength", 8);
+		assertProperty(schemas, "CreateAdminRequest", "password", "maxLength", 72);
 		assertProperty(schemas, "ChangePasswordRequest", "currentPassword", "minLength", 1);
 		assertProperty(schemas, "ChangePasswordRequest", "newPassword", "minLength", 8);
+		assertProperty(schemas, "ChangePasswordRequest", "newPassword", "maxLength", 72);
 		assertProperty(schemas, "RefreshRequest", "refreshToken", "minLength", 1);
 		assertProperty(schemas, "CinemaRequest", "name", "minLength", 1);
 		assertProperty(schemas, "AuditoriumRequest", "name", "minLength", 1);

@@ -83,6 +83,7 @@ public class OpenApiConfig {
 			documentBookedSeat(openApi);
 			documentCancellationRequest(openApi);
 			hideStorageLimits(openApi);
+			documentPasswordLimits(openApi);
 			documentErrorResponses(openApi);
 		};
 	}
@@ -340,9 +341,8 @@ public class OpenApiConfig {
 
 	private static void hideStorageLimits(OpenAPI openApi) {
 		Map<String, Set<String>> storageLimits = Map.of(
-			"RegisterRequest", Set.of("email", "password", "fullName"),
-			"CreateAdminRequest", Set.of("email", "password", "fullName"),
-			"ChangePasswordRequest", Set.of("newPassword"),
+			"RegisterRequest", Set.of("email", "fullName"),
+			"CreateAdminRequest", Set.of("email", "fullName"),
 			"CinemaRequest", Set.of("name"),
 			"AuditoriumRequest", Set.of("name"),
 			"MovieRequest", Set.of("title", "genre"));
@@ -361,6 +361,28 @@ public class OpenApiConfig {
 					propertySchema.setMaxLength(null);
 				}
 			});
+		});
+	}
+
+	/** Exposes BCrypt's 72-byte ceiling as maxLength=72 (overriding @Size's default Integer.MAX_VALUE). */
+	private static void documentPasswordLimits(OpenAPI openApi) {
+		Map<String, String> passwordFields = Map.of(
+			"RegisterRequest", "password",
+			"CreateAdminRequest", "password",
+			"ChangePasswordRequest", "newPassword");
+		Map<String, Schema> schemas = openApi.getComponents().getSchemas();
+		if (schemas == null) {
+			return;
+		}
+		passwordFields.forEach((schemaName, field) -> {
+			Schema<?> schema = schemas.get(schemaName);
+			if (schema == null || schema.getProperties() == null) {
+				return;
+			}
+			Object property = schema.getProperties().get(field);
+			if (property instanceof Schema<?> propertySchema) {
+				propertySchema.setMaxLength(72);
+			}
 		});
 	}
 }
