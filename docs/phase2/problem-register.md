@@ -173,4 +173,5 @@ Priority rests on four questions, in this order: does it bear on the race condit
 ## Out of scope on Kaggle
 
 ### O2: One instance, no failover, image built but never deployed
-- Labels: `tier:out`, `area:ops`. Kaggle gives one 4-vCPU machine. Document as future work.
+- Labels: `tier:out`, `area:ops`. The Kaggle benchmark covers one API instance on one 4-vCPU machine.
+- The [Phase 2 report](../loadtest-v1.md#triển-khai-đa-instance-và-failover) documents the measurement limits and proposes multi-instance deployment, failover, and staging verification outside Kaggle.

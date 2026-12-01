@@ -181,6 +181,8 @@ sequenceDiagram
     Note over S,DB: a deadlock between lapsed-Hold deletes<br/>is retried once, then gets a 409 asking to retry
 ```
 
+[Phần đánh giá triển khai trong báo cáo pha 2](docs/loadtest-v1.md#triển-khai-đa-instance-và-failover) mô tả phạm vi đo một instance trên Kaggle và đề xuất kiến trúc đa instance có failover.
+
 ## Yêu cầu của bài tập
 
 | Yêu cầu | Đáp ứng ở đâu |

@@ -181,6 +181,8 @@ sequenceDiagram
     Note over S,DB: a deadlock between lapsed-Hold deletes<br/>is retried once, then gets a 409 asking to retry
 ```
 
+The [Phase 2 deployment assessment](docs/loadtest-v1.md#triển-khai-đa-instance-và-failover) describes the single-instance Kaggle benchmark and proposes a multi-instance architecture with failover.
+
 ## Assignment requirements
 
 | Requirement | Where it is met |
