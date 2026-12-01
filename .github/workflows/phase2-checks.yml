@@ -42,14 +42,50 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Trivy cache date
+        id: trivy-date
+        run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/trivy-cache
+          key: trivy-db-${{ runner.os }}-${{ steps.trivy-date.outputs.day }}
+          restore-keys: trivy-db-${{ runner.os }}-
+      - name: Download Trivy databases
+        run: |
+          mkdir -p "${{ runner.temp }}/trivy-cache"
+          retry() {
+            local attempt=1
+            for delay in 5 15 0; do
+              if "$@"; then
+                return 0
+              fi
+              if [ "$delay" -eq 0 ]; then
+                return 1
+              fi
+              echo "Attempt $attempt failed; retrying in ${delay}s..." >&2
+              attempt=$((attempt + 1))
+              sleep "$delay"
+            done
+          }
+          retry docker run --rm --user "$(id -u):$(id -g)" \
+            -v "${{ runner.temp }}/trivy-cache:/trivy-cache" \
+            aquasec/trivy:0.69.3 image --download-db-only --cache-dir /trivy-cache \
+            --db-repository public.ecr.aws/aquasecurity/trivy-db:2,ghcr.io/aquasecurity/trivy-db:2,mirror.gcr.io/aquasec/trivy-db:2
+          retry docker run --rm --user "$(id -u):$(id -g)" \
+            -v "${{ runner.temp }}/trivy-cache:/trivy-cache" \
+            aquasec/trivy:0.69.3 image --download-java-db-only --cache-dir /trivy-cache \
+            --java-db-repository public.ecr.aws/aquasecurity/trivy-java-db:1,ghcr.io/aquasecurity/trivy-java-db:1,mirror.gcr.io/aquasec/trivy-java-db:1
       - name: Dependencies, Dockerfile and files
         run: >
-          docker run --rm -v "$PWD":/src aquasec/trivy:0.69.3 fs --quiet --scanners vuln,misconfig,secret
-          --severity CRITICAL,HIGH --exit-code 1 /src
+          docker run --rm -v "$PWD":/src -v "${{ runner.temp }}/trivy-cache:/trivy-cache"
+          aquasec/trivy:0.69.3 fs --quiet --cache-dir /trivy-cache --skip-db-update --skip-java-db-update
+          --scanners vuln,misconfig,secret --severity CRITICAL,HIGH --exit-code 1 /src
       - run: docker build -t se-phase-01:ci .
       - name: Image
         run: >
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.3 image --quiet
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock
+          -v "${{ runner.temp }}/trivy-cache:/trivy-cache"
+          aquasec/trivy:0.69.3 image --quiet --cache-dir /trivy-cache --skip-db-update --skip-java-db-update
           --severity CRITICAL,HIGH --exit-code 1 se-phase-01:ci
 
   api:
