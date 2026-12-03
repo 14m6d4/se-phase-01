@@ -1,7 +1,12 @@
 package vn.edu.uet.cinema.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.times;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Instant;
 import java.util.List;
@@ -53,6 +58,41 @@ class BookingMetricsTest {
 			.tag("strategy", "unique").tag("result", "retried").counter().count()).isEqualTo(1.0);
 		assertThat(registry.get(BookingMetrics.HTTP_CONFLICT_COUNTER)
 			.tag("reason", "seats_taken").counter().count()).isEqualTo(1.0);
+	}
+
+	@Test
+	void buildsMetersOnlyForNewTagCombinations() {
+		SimpleMeterRegistry registry = new SimpleMeterRegistry();
+		BookingMetrics metrics = new BookingMetrics(registry);
+
+		// The registry also deduplicates meters, so meter counts alone cannot detect repeated builder calls.
+		try (var timerBuilder = mockStatic(Timer.class, CALLS_REAL_METHODS);
+			var counterBuilder = mockStatic(Counter.class, CALLS_REAL_METHODS)) {
+			for (int i = 0; i < 2; i++) {
+				metrics.recordOperation("hold", "unique", "held", 50L);
+				metrics.recordDbQuery("hold", "persist_booking", "unique", 50L);
+				metrics.recordCommit("hold", "unique", 50L);
+				metrics.recordLockWait("showtime_share", "unique", 50L);
+				metrics.recordDeadlockRetry("unique", "retried");
+				metrics.recordConflict("seats_taken");
+			}
+			metrics.recordOperation("hold", "unique", "busy", 50L);
+			metrics.recordConflict("customer_has_pending");
+
+			timerBuilder.verify(() -> Timer.builder(BookingMetrics.OPERATION_TIMER), times(2));
+			timerBuilder.verify(() -> Timer.builder(BookingMetrics.DB_QUERY_TIMER));
+			timerBuilder.verify(() -> Timer.builder(BookingMetrics.DB_COMMIT_TIMER));
+			timerBuilder.verify(() -> Timer.builder(BookingMetrics.LOCK_WAIT_TIMER));
+			counterBuilder.verify(() -> Counter.builder(BookingMetrics.DEADLOCK_RETRY_COUNTER));
+			counterBuilder.verify(() -> Counter.builder(BookingMetrics.HTTP_CONFLICT_COUNTER), times(2));
+		}
+
+		assertThat(registry.get(BookingMetrics.OPERATION_TIMER).tag("outcome", "held").timer().count()).isEqualTo(2L);
+		assertThat(registry.get(BookingMetrics.OPERATION_TIMER).tag("outcome", "busy").timer().count()).isEqualTo(1L);
+		assertThat(registry.get(BookingMetrics.HTTP_CONFLICT_COUNTER).tag("reason", "seats_taken").counter().count())
+			.isEqualTo(2.0);
+		assertThat(registry.get(BookingMetrics.HTTP_CONFLICT_COUNTER).tag("reason", "customer_has_pending").counter().count())
+			.isEqualTo(1.0);
 	}
 
 	@Test

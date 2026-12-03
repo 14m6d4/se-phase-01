@@ -39,6 +39,8 @@ The service reads its configuration from environment variables. Secrets have no 
 | `JWT_REFRESH_TOKEN_TTL` | | `7d` | Rotating refresh token lifetime (Spring duration) |
 | `ADMIN_EMAIL` | | `admin@cinema.local` | Initial bootstrap Admin account, seeded at startup if missing |
 | `ADMIN_PASSWORD` | ✓ | | Initial password used when seeding the bootstrap Admin; ongoing password rotation uses `POST /api/me/password` without restarting, and additional Admins are created via `POST /api/admin/accounts` |
+| `TRACING_SAMPLING_PROBABILITY` | | `0.1` | Fraction of new traces sampled. Set `1.0` to sample every new trace when debugging. |
+| `HTTP_ACCESS_LOG_LEVEL` | | `WARN` | Access logger level. Set `INFO` to log requests outside `/actuator/health`. |
 
 Without `JWT_SECRET` or `ADMIN_PASSWORD` the app refuses to start. Without `DB_PASSWORD` it fails to connect to the database. Docker Compose checks all three before it starts anything.
 

@@ -96,7 +96,7 @@ logging:
     format:
       console: ${LOG_STRUCTURED_FORMAT:logstash}
   level:
-    vn.edu.uet.cinema.config.TraceResponseHeaderFilter: ${HTTP_ACCESS_LOG_LEVEL:INFO}
+    vn.edu.uet.cinema.config.TraceResponseHeaderFilter: ${HTTP_ACCESS_LOG_LEVEL:WARN}
     org.hibernate.orm.jdbc.error: ${HIBERNATE_JDBC_ERROR_LEVEL:ERROR}
 
 management:
@@ -106,4 +106,4 @@ management:
         include: health,metrics
   tracing:
     sampling:
-      probability: ${TRACING_SAMPLING_PROBABILITY:1.0}
+      probability: ${TRACING_SAMPLING_PROBABILITY:0.1}

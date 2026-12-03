@@ -3,6 +3,7 @@ package vn.edu.uet.cinema.config;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
@@ -22,6 +23,13 @@ public class BookingMetrics {
 	private static final BookingMetrics NOOP = new BookingMetrics(null);
 
 	private final MeterRegistry registry;
+	// Callers supply a fixed vocabulary of operation, strategy, step, outcome, lock and reason values.
+	private final ConcurrentHashMap<OperationTags, Timer> operationTimers = new ConcurrentHashMap<>();
+	private final ConcurrentHashMap<DbQueryTags, Timer> dbQueryTimers = new ConcurrentHashMap<>();
+	private final ConcurrentHashMap<CommitTags, Timer> commitTimers = new ConcurrentHashMap<>();
+	private final ConcurrentHashMap<LockWaitTags, Timer> lockWaitTimers = new ConcurrentHashMap<>();
+	private final ConcurrentHashMap<DeadlockRetryTags, Counter> deadlockRetryCounters = new ConcurrentHashMap<>();
+	private final ConcurrentHashMap<String, Counter> conflictCounters = new ConcurrentHashMap<>();
 
 	public BookingMetrics(MeterRegistry registry) {
 		this.registry = registry;
@@ -35,12 +43,13 @@ public class BookingMetrics {
 		if (registry == null) {
 			return;
 		}
-		Timer.builder(OPERATION_TIMER)
-			.description("End-to-end persistence duration of a booking inventory operation")
-			.tag("operation", operation)
-			.tag("strategy", strategy)
-			.tag("outcome", outcome)
-			.register(registry)
+		operationTimers.computeIfAbsent(new OperationTags(operation, strategy, outcome), tags ->
+			Timer.builder(OPERATION_TIMER)
+				.description("End-to-end persistence duration of a booking inventory operation")
+				.tag("operation", tags.operation())
+				.tag("strategy", tags.strategy())
+				.tag("outcome", tags.outcome())
+				.register(registry))
 			.record(Math.max(durationNanos, 0L), TimeUnit.NANOSECONDS);
 	}
 
@@ -48,12 +57,13 @@ public class BookingMetrics {
 		if (registry == null) {
 			return;
 		}
-		Timer.builder(DB_QUERY_TIMER)
-			.description("Database query execution time per booking step")
-			.tag("operation", operation)
-			.tag("step", step)
-			.tag("strategy", strategy)
-			.register(registry)
+		dbQueryTimers.computeIfAbsent(new DbQueryTags(operation, step, strategy), tags ->
+			Timer.builder(DB_QUERY_TIMER)
+				.description("Database query execution time per booking step")
+				.tag("operation", tags.operation())
+				.tag("step", tags.step())
+				.tag("strategy", tags.strategy())
+				.register(registry))
 			.record(Math.max(durationNanos, 0L), TimeUnit.NANOSECONDS);
 	}
 
@@ -61,11 +71,12 @@ public class BookingMetrics {
 		if (registry == null) {
 			return;
 		}
-		Timer.builder(DB_COMMIT_TIMER)
-			.description("Database transaction commit duration for booking writes")
-			.tag("operation", operation)
-			.tag("strategy", strategy)
-			.register(registry)
+		commitTimers.computeIfAbsent(new CommitTags(operation, strategy), tags ->
+			Timer.builder(DB_COMMIT_TIMER)
+				.description("Database transaction commit duration for booking writes")
+				.tag("operation", tags.operation())
+				.tag("strategy", tags.strategy())
+				.register(registry))
 			.record(Math.max(durationNanos, 0L), TimeUnit.NANOSECONDS);
 	}
 
@@ -73,11 +84,12 @@ public class BookingMetrics {
 		if (registry == null) {
 			return;
 		}
-		Timer.builder(LOCK_WAIT_TIMER)
-			.description("Lock acquisition and wait duration during booking")
-			.tag("lock", lock)
-			.tag("strategy", strategy)
-			.register(registry)
+		lockWaitTimers.computeIfAbsent(new LockWaitTags(lock, strategy), tags ->
+			Timer.builder(LOCK_WAIT_TIMER)
+				.description("Lock acquisition and wait duration during booking")
+				.tag("lock", tags.lock())
+				.tag("strategy", tags.strategy())
+				.register(registry))
 			.record(Math.max(durationNanos, 0L), TimeUnit.NANOSECONDS);
 	}
 
@@ -85,11 +97,12 @@ public class BookingMetrics {
 		if (registry == null) {
 			return;
 		}
-		Counter.builder(DEADLOCK_RETRY_COUNTER)
-			.description("Deadlock retries during seat hold acquisition")
-			.tag("strategy", strategy)
-			.tag("result", result)
-			.register(registry)
+		deadlockRetryCounters.computeIfAbsent(new DeadlockRetryTags(strategy, result), tags ->
+			Counter.builder(DEADLOCK_RETRY_COUNTER)
+				.description("Deadlock retries during seat hold acquisition")
+				.tag("strategy", tags.strategy())
+				.tag("result", tags.result())
+				.register(registry))
 			.increment();
 	}
 
@@ -97,10 +110,11 @@ public class BookingMetrics {
 		if (registry == null) {
 			return;
 		}
-		Counter.builder(HTTP_CONFLICT_COUNTER)
-			.description("HTTP 409 Conflict responses grouped by business reason")
-			.tag("reason", reason)
-			.register(registry)
+		conflictCounters.computeIfAbsent(reason, tag ->
+			Counter.builder(HTTP_CONFLICT_COUNTER)
+				.description("HTTP 409 Conflict responses grouped by business reason")
+				.tag("reason", tag)
+				.register(registry))
 			.increment();
 	}
 
@@ -141,5 +155,20 @@ public class BookingMetrics {
 			recordDbQuery(operation, step, strategy, elapsed);
 			recordLockWait(lock, strategy, elapsed);
 		}
+	}
+
+	private record OperationTags(String operation, String strategy, String outcome) {
+	}
+
+	private record DbQueryTags(String operation, String step, String strategy) {
+	}
+
+	private record CommitTags(String operation, String strategy) {
+	}
+
+	private record LockWaitTags(String lock, String strategy) {
+	}
+
+	private record DeadlockRetryTags(String strategy, String result) {
 	}
 }
