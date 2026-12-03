@@ -39,6 +39,8 @@ Service đọc cấu hình từ biến môi trường. Các secret không có gi
 | `JWT_REFRESH_TOKEN_TTL` | | `7d` | Thời hạn Refresh Token xoay vòng (định dạng Spring Duration) |
 | `ADMIN_EMAIL` | | `admin@cinema.local` | Tài khoản Admin khởi tạo ban đầu, được seed khi khởi động nếu chưa tồn tại |
 | `ADMIN_PASSWORD` | ✓ | | Mật khẩu ban đầu dùng khi seed tài khoản Admin khởi tạo; đổi mật khẩu trực tuyến qua `POST /api/me/password` không cần khởi động lại và tạo thêm Admin qua `POST /api/admin/accounts` |
+| `TRACING_SAMPLING_PROBABILITY` | | `0.1` | Tỷ lệ lấy mẫu trace mới. Đặt `1.0` để lấy mẫu mọi trace mới khi gỡ lỗi. |
+| `HTTP_ACCESS_LOG_LEVEL` | | `WARN` | Mức log truy cập. Đặt `INFO` để ghi log các request ngoài `/actuator/health`. |
 
 Thiếu `JWT_SECRET` hoặc `ADMIN_PASSWORD` thì ứng dụng không khởi động. Thiếu `DB_PASSWORD` thì ứng dụng không kết nối được database. Docker Compose kiểm tra cả ba biến trước khi chạy bất cứ thứ gì.
 
