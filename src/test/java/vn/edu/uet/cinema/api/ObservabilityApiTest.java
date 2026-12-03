@@ -38,7 +38,11 @@ import vn.edu.uet.cinema.config.TraceResponseHeaderFilter;
  * Verifies Issue #23 (O1): Micrometer tracing headers, structured JSON logging with traceId/spanId,
  * and per-step DB/commit/lock-wait/conflict metrics exposed via Actuator.
  */
-@SpringBootTest
+@SpringBootTest(properties = {
+	"management.tracing.sampling.probability=1.0",
+	"logging.structured.format.console=logstash",
+	"logging.level.vn.edu.uet.cinema.config.TraceResponseHeaderFilter=INFO"
+})
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 @ExtendWith(OutputCaptureExtension.class)
@@ -62,11 +66,12 @@ class ObservabilityApiTest {
 		assertThat(traceId).isNotBlank().matches("[0-9a-f]{16,32}");
 		assertThat(spanId).isNotBlank().matches("[0-9a-f]{16}");
 
-		// Structured JSON log (logstash format) must contain a valid JSON line with the exact traceId and spanId.
 		List<String> matchingLines = output.getOut().lines()
-			.filter(line -> line.startsWith("{") && line.contains(traceId) && line.contains(spanId))
+			.filter(line -> line.startsWith("{")
+				&& line.contains("\"logger_name\":\"" + TraceResponseHeaderFilter.class.getName() + "\"")
+				&& line.contains(traceId))
 			.toList();
-		assertThat(matchingLines).isNotEmpty();
+		assertThat(matchingLines).as("JSON access logs for the response trace").hasSize(1);
 		String jsonLine = matchingLines.get(0);
 		assertThat((String) JsonPath.read(jsonLine, "$.traceId")).isEqualTo(traceId);
 		assertThat((String) JsonPath.read(jsonLine, "$.spanId")).isEqualTo(spanId);

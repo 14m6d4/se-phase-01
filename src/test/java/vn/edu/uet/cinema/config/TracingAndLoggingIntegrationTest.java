@@ -26,7 +26,11 @@ import org.springframework.web.bind.annotation.RestController;
  * ServerHttpObservationFilter, W3C traceparent propagation, and native Logstash JSON log correlation
  * without needing Docker/Testcontainers.
  */
-@SpringBootTest(classes = TracingAndLoggingIntegrationTest.TestApp.class)
+@SpringBootTest(classes = TracingAndLoggingIntegrationTest.TestApp.class, properties = {
+	"management.tracing.sampling.probability=1.0",
+	"logging.structured.format.console=logstash",
+	"logging.level.vn.edu.uet.cinema.config.TraceResponseHeaderFilter=INFO"
+})
 @AutoConfigureMockMvc
 @ExtendWith(OutputCaptureExtension.class)
 class TracingAndLoggingIntegrationTest {
@@ -47,9 +51,11 @@ class TracingAndLoggingIntegrationTest {
 		assertThat(spanId).isNotBlank().matches("[0-9a-f]{16}");
 
 		List<String> matchingLines = output.getOut().lines()
-			.filter(line -> line.startsWith("{") && line.contains(traceId) && line.contains(spanId))
+			.filter(line -> line.startsWith("{")
+				&& line.contains("\"logger_name\":\"" + TraceResponseHeaderFilter.class.getName() + "\"")
+				&& line.contains(traceId))
 			.toList();
-		assertThat(matchingLines).as("JSON log lines containing traceId and spanId").isNotEmpty();
+		assertThat(matchingLines).as("JSON access logs for the response trace").hasSize(1);
 		String line = matchingLines.get(0);
 		assertThat((String) JsonPath.read(line, "$.traceId")).isEqualTo(traceId);
 		assertThat((String) JsonPath.read(line, "$.spanId")).isEqualTo(spanId);
