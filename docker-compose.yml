@@ -28,6 +28,8 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@cinema.local}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
       SEAT_INVENTORY_STRATEGY: ${SEAT_INVENTORY_STRATEGY:-unique}
+      TRACING_SAMPLING_PROBABILITY:
+      HTTP_ACCESS_LOG_LEVEL:
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
