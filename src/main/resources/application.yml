@@ -5,12 +5,14 @@ spring:
     virtual:
       enabled: ${VIRTUAL_THREADS_ENABLED:false}
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/cinema}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/cinema?reWriteBatchedInserts=true}
     username: ${DB_USERNAME:cinema}
     password: ${DB_PASSWORD}
     hikari:
       maximum-pool-size: ${HIKARI_MAX_POOL_SIZE:40}
       minimum-idle: ${HIKARI_MIN_IDLE:40}
+      data-source-properties:
+        reWriteBatchedInserts: true
   jpa:
     open-in-view: false
     hibernate:

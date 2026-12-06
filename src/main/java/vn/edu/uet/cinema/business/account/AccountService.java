@@ -100,9 +100,9 @@ public class AccountService {
 			Instant timestamp = now != null ? now : Instant.now();
 			AuditLog auditLog = AuditLog.of(account.id(), AuditAction.ADMIN_PASSWORD_CHANGED, AuditTargetType.ACCOUNT,
 				account.id(), AuditDetails.emptyJson(), timestamp);
-			return accounts.save(updated, auditLog);
+			return accounts.update(updated, auditLog);
 		}
-		return accounts.save(updated);
+		return accounts.update(updated);
 	}
 
 	public Account authenticate(String email, String password) {

@@ -12,6 +12,8 @@ import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.library.dependencies.SliceAssignment;
 import com.tngtech.archunit.library.dependencies.SliceIdentifier;
+import jakarta.persistence.Entity;
+import org.springframework.data.domain.Persistable;
 
 /** Enforces ADR 0001: api → business ← persistence, business depends on nothing but the JDK. */
 @AnalyzeClasses(packages = "vn.edu.uet.cinema", importOptions = ImportOption.DoNotIncludeTests.class)
@@ -68,5 +70,11 @@ class ArchitectureTest {
 			}
 		})
 		.should().beFreeOfCycles()
+		.allowEmptyShould(true);
+
+	@ArchTest
+	static final ArchRule entitiesImplementPersistable = classes()
+		.that().areAnnotatedWith(Entity.class)
+		.should().beAssignableTo(Persistable.class)
 		.allowEmptyShould(true);
 }

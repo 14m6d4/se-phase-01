@@ -63,13 +63,28 @@ class JpaMovieRepository implements MovieRepository {
 
 	@Override
 	public Movie save(Movie movie) {
-		return jpa.save(MovieEntity.from(movie)).toMovie();
+		return jpa.save(MovieEntity.newEntity(movie)).toMovie();
 	}
 
 	@Override
 	@Transactional
 	public Movie save(Movie movie, AuditLog auditLog) {
-		Movie saved = jpa.saveAndFlush(MovieEntity.from(movie)).toMovie();
+		Movie saved = jpa.saveAndFlush(MovieEntity.newEntity(movie)).toMovie();
+		if (auditLog != null) {
+			auditLogs.append(auditLog);
+		}
+		return saved;
+	}
+
+	@Override
+	public Movie update(Movie movie) {
+		return jpa.save(MovieEntity.existing(movie)).toMovie();
+	}
+
+	@Override
+	@Transactional
+	public Movie update(Movie movie, AuditLog auditLog) {
+		Movie saved = jpa.saveAndFlush(MovieEntity.existing(movie)).toMovie();
 		if (auditLog != null) {
 			auditLogs.append(auditLog);
 		}

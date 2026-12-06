@@ -21,7 +21,7 @@ services:
     build: .
     image: ghcr.io/14m6d4/se-phase-01:latest
     environment:
-      DB_URL: jdbc:postgresql://db:5432/cinema
+      DB_URL: jdbc:postgresql://db:5432/cinema?reWriteBatchedInserts=true
       DB_USERNAME: cinema
       DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}

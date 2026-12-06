@@ -22,6 +22,16 @@ public interface CinemaRepository {
 		return save(cinema);
 	}
 
+	/** Updates an existing cinema without triggering new-entity insert assumptions. */
+	default Cinema update(Cinema cinema) {
+		return save(cinema);
+	}
+
+	/** Updates an existing cinema and appends the audit entry inside the same database transaction. */
+	default Cinema update(Cinema cinema, AuditLog auditLog) {
+		return save(cinema, auditLog);
+	}
+
 	void deleteById(UUID id);
 
 	/** Deletes the cinema and appends the audit entry inside the same database transaction (S4). */
