@@ -79,15 +79,7 @@ class JpaAccountRepository implements AccountRepository {
 
 	@Override
 	public Account save(Account account) {
-		try {
-			return jpa.saveAndFlush(AccountEntity.from(account)).toAccount();
-		} catch (DataIntegrityViolationException e) {
-			// Two registrations with the same email raced past existsByEmail; the unique constraint decides.
-			if (hasConstraint(e, "account_email_key")) {
-				throw new EmailTakenException();
-			}
-			throw e;
-		}
+		return persistAndMap(AccountEntity.newEntity(account));
 	}
 
 	@Override
@@ -98,6 +90,33 @@ class JpaAccountRepository implements AccountRepository {
 			auditLogs.append(auditLog);
 		}
 		return saved;
+	}
+
+	@Override
+	public Account update(Account account) {
+		return persistAndMap(AccountEntity.existing(account));
+	}
+
+	@Override
+	@Transactional
+	public Account update(Account account, AuditLog auditLog) {
+		Account saved = update(account);
+		if (auditLog != null) {
+			auditLogs.append(auditLog);
+		}
+		return saved;
+	}
+
+	private Account persistAndMap(AccountEntity entity) {
+		try {
+			return jpa.saveAndFlush(entity).toAccount();
+		} catch (DataIntegrityViolationException e) {
+			// Two registrations with the same email raced past existsByEmail; the unique constraint decides.
+			if (hasConstraint(e, "account_email_key")) {
+				throw new EmailTakenException();
+			}
+			throw e;
+		}
 	}
 
 	private static Account mapAccount(java.sql.ResultSet rs, int rowNum) throws java.sql.SQLException {

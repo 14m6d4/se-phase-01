@@ -60,13 +60,13 @@ public class CinemaService {
 		get(id);
 		Cinema updated = new Cinema(id, name, address);
 		if (actorId == null) {
-			return cinemas.save(updated);
+			return cinemas.update(updated);
 		}
 		String details = AuditDetails.builder()
 			.put("name", name)
 			.put("address", address)
 			.toJson();
-		return cinemas.save(updated, AuditLog.of(actorId, AuditAction.CINEMA_UPDATED, AuditTargetType.CINEMA,
+		return cinemas.update(updated, AuditLog.of(actorId, AuditAction.CINEMA_UPDATED, AuditTargetType.CINEMA,
 			id, details, now != null ? now : Instant.now()));
 	}
 

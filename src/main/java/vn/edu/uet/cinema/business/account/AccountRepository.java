@@ -26,4 +26,14 @@ public interface AccountRepository {
 	default Account save(Account account, AuditLog auditLog) {
 		return save(account);
 	}
+
+	/** Updates an existing account (e.g. password rotation) without triggering new-entity insert assumptions. */
+	default Account update(Account account) {
+		return save(account);
+	}
+
+	/** Updates an existing account and appends the audit entry inside the same database transaction. */
+	default Account update(Account account, AuditLog auditLog) {
+		return save(account, auditLog);
+	}
 }

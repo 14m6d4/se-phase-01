@@ -63,13 +63,28 @@ class JpaCinemaRepository implements CinemaRepository {
 
 	@Override
 	public Cinema save(Cinema cinema) {
-		return jpa.save(CinemaEntity.from(cinema)).toCinema();
+		return jpa.save(CinemaEntity.newEntity(cinema)).toCinema();
 	}
 
 	@Override
 	@Transactional
 	public Cinema save(Cinema cinema, AuditLog auditLog) {
-		Cinema saved = jpa.saveAndFlush(CinemaEntity.from(cinema)).toCinema();
+		Cinema saved = jpa.saveAndFlush(CinemaEntity.newEntity(cinema)).toCinema();
+		if (auditLog != null) {
+			auditLogs.append(auditLog);
+		}
+		return saved;
+	}
+
+	@Override
+	public Cinema update(Cinema cinema) {
+		return jpa.save(CinemaEntity.existing(cinema)).toCinema();
+	}
+
+	@Override
+	@Transactional
+	public Cinema update(Cinema cinema, AuditLog auditLog) {
+		Cinema saved = jpa.saveAndFlush(CinemaEntity.existing(cinema)).toCinema();
 		if (auditLog != null) {
 			auditLogs.append(auditLog);
 		}

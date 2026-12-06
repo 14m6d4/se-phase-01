@@ -5,9 +5,13 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import java.time.Instant;
 import java.util.UUID;
+import org.springframework.data.domain.Persistable;
 import vn.edu.uet.cinema.business.showtime.inventory.Cancellation;
 import vn.edu.uet.cinema.business.showtime.inventory.CancellationReason;
 import vn.edu.uet.cinema.business.showtime.Showtime;
@@ -15,7 +19,7 @@ import vn.edu.uet.cinema.business.showtime.ShowtimeStatus;
 
 @Entity
 @Table(name = "showtime")
-class ShowtimeEntity {
+class ShowtimeEntity implements Persistable<UUID> {
 
 	@Id
 	private UUID id;
@@ -36,12 +40,31 @@ class ShowtimeEntity {
 	private CancellationReason cancellationReason;
 	@Column(name = "cancellation_note")
 	private String cancellationNote;
+	@Transient
+	private boolean isNew = false;
 
 	protected ShowtimeEntity() {
 	}
 
+	@Override
+	public UUID getId() {
+		return id;
+	}
+
+	@Override
+	public boolean isNew() {
+		return isNew;
+	}
+
+	@PostLoad
+	@PostPersist
+	void markNotNew() {
+		this.isNew = false;
+	}
+
 	static ShowtimeEntity from(Showtime showtime) {
 		ShowtimeEntity entity = new ShowtimeEntity();
+		entity.isNew = true;
 		entity.id = showtime.id();
 		entity.movieId = showtime.movieId();
 		entity.auditoriumId = showtime.auditoriumId();

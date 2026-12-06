@@ -10,6 +10,7 @@ import java.sql.SQLException;
 import java.util.UUID;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
 import vn.edu.uet.cinema.business.account.Account;
 import vn.edu.uet.cinema.business.account.EmailTakenException;
@@ -56,7 +57,21 @@ class JpaAccountRepositoryTest {
 		when(jpa.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
 		Account saved = repository.save(account);
+		ArgumentCaptor<AccountEntity> entityCaptor = ArgumentCaptor.forClass(AccountEntity.class);
+		org.mockito.Mockito.verify(jpa).saveAndFlush(entityCaptor.capture());
+		assertThat(entityCaptor.getValue().isNew()).isTrue();
 		assertThat(saved.id()).isEqualTo(account.id());
 		assertThat(saved.email()).isEqualTo(account.email());
+	}
+
+	@Test
+	void updateMarksEntityAsExistingToIssueSqlUpdateWithoutInsertAssumption() {
+		when(jpa.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+		Account updated = repository.update(account);
+		ArgumentCaptor<AccountEntity> entityCaptor = ArgumentCaptor.forClass(AccountEntity.class);
+		org.mockito.Mockito.verify(jpa).saveAndFlush(entityCaptor.capture());
+		assertThat(entityCaptor.getValue().isNew()).isFalse();
+		assertThat(updated.id()).isEqualTo(account.id());
 	}
 }

@@ -3,14 +3,18 @@ package vn.edu.uet.cinema.persistence.account;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import java.time.Instant;
 import java.util.UUID;
+import org.springframework.data.domain.Persistable;
 import vn.edu.uet.cinema.business.account.RefreshToken;
 
 @Entity
 @Table(name = "refresh_token")
-class RefreshTokenEntity {
+class RefreshTokenEntity implements Persistable<UUID> {
 
 	@Id
 	private UUID id;
@@ -28,12 +32,31 @@ class RefreshTokenEntity {
 	private Instant revokedAt;
 	@Column(name = "replaced_by_token_id")
 	private UUID replacedByTokenId;
+	@Transient
+	private boolean isNew = false;
 
 	protected RefreshTokenEntity() {
 	}
 
+	@Override
+	public UUID getId() {
+		return id;
+	}
+
+	@Override
+	public boolean isNew() {
+		return isNew;
+	}
+
+	@PostLoad
+	@PostPersist
+	void markNotNew() {
+		this.isNew = false;
+	}
+
 	static RefreshTokenEntity from(RefreshToken token) {
 		RefreshTokenEntity entity = new RefreshTokenEntity();
+		entity.isNew = true;
 		entity.id = token.id();
 		entity.accountId = token.accountId();
 		entity.familyId = token.familyId();

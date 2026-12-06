@@ -22,6 +22,16 @@ public interface MovieRepository {
 		return save(movie);
 	}
 
+	/** Updates an existing movie without triggering new-entity insert assumptions. */
+	default Movie update(Movie movie) {
+		return save(movie);
+	}
+
+	/** Updates an existing movie and appends the audit entry inside the same database transaction. */
+	default Movie update(Movie movie, AuditLog auditLog) {
+		return save(movie, auditLog);
+	}
+
 	void deleteById(UUID id);
 
 	/** Deletes the movie and appends the audit entry inside the same database transaction (S4). */

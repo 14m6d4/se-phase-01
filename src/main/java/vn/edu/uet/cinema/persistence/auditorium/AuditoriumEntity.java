@@ -5,16 +5,20 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.data.domain.Persistable;
 import vn.edu.uet.cinema.business.auditorium.Auditorium;
 import vn.edu.uet.cinema.business.auditorium.Seat;
 
 @Entity
 @Table(name = "auditorium")
-class AuditoriumEntity {
+class AuditoriumEntity implements Persistable<UUID> {
 
 	@Id
 	private UUID id;
@@ -25,12 +29,31 @@ class AuditoriumEntity {
 	@OneToMany(mappedBy = "auditorium", cascade = CascadeType.ALL, orphanRemoval = true)
 	@OrderBy("rowLetter ASC, seatNumber ASC")
 	private List<SeatEntity> seats = new ArrayList<>();
+	@Transient
+	private boolean isNew = false;
 
 	protected AuditoriumEntity() {
 	}
 
+	@Override
+	public UUID getId() {
+		return id;
+	}
+
+	@Override
+	public boolean isNew() {
+		return isNew;
+	}
+
+	@PostLoad
+	@PostPersist
+	void markNotNew() {
+		this.isNew = false;
+	}
+
 	static AuditoriumEntity from(Auditorium auditorium) {
 		AuditoriumEntity entity = new AuditoriumEntity();
+		entity.isNew = true;
 		entity.id = auditorium.id();
 		entity.cinemaId = auditorium.cinemaId();
 		entity.name = auditorium.name();

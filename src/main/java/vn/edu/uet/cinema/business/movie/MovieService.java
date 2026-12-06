@@ -70,7 +70,7 @@ public class MovieService {
 		get(id);
 		Movie updated = new Movie(id, title, description, durationMinutes, genre, ageRating, releaseDate, posterUrl);
 		if (actorId == null) {
-			return movies.save(updated);
+			return movies.update(updated);
 		}
 		String details = AuditDetails.builder()
 			.put("title", title)
@@ -78,7 +78,7 @@ public class MovieService {
 			.put("genre", genre)
 			.put("ageRating", ageRating)
 			.toJson();
-		return movies.save(updated, AuditLog.of(actorId, AuditAction.MOVIE_UPDATED, AuditTargetType.MOVIE,
+		return movies.update(updated, AuditLog.of(actorId, AuditAction.MOVIE_UPDATED, AuditTargetType.MOVIE,
 			id, details, now != null ? now : Instant.now()));
 	}
 
