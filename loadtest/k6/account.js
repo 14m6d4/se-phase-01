@@ -10,26 +10,17 @@ const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
 const ME_URL = `${BASE_URL}/api/me`;
 const STATUS_CHECK = { 'status is 200': (r) => r.status === 200 };
 const tokens = savedTokens();
-const maxVUs = Math.min(tokens.length, MAX_VUS);
-const defaultArrival = arrivalRate(maxVUs);
-const WARM_VUS = Math.min(512, defaultArrival.preAllocatedVUs);
+const accountArrival = arrivalRate(Math.min(tokens.length, MAX_VUS));
 let vuParams;
 
 export const options = {
 	...summaryOptions,
-	scenarios: {
-		account: {
-			...defaultArrival,
-			// Keep a warm pool of persistent HTTP keep-alive connections so high-rate
-			// steps do not burst 1,600+ cold TCP handshakes in the first second.
-			preAllocatedVUs: WARM_VUS,
-		},
-	},
+	scenarios: { account: accountArrival },
 };
 
 export function setup() {
 	// Pre-warm JWT verification cache and PostgreSQL shared buffers before the measured step.
-	const warmCount = Math.min(maxVUs, Math.max(WARM_VUS, defaultArrival.preAllocatedVUs));
+	const warmCount = accountArrival.preAllocatedVUs;
 	const batchSize = 200;
 	for (let i = 0; i < warmCount; i += batchSize) {
 		const requests = tokens.slice(i, Math.min(i + batchSize, warmCount)).map((token) => [
