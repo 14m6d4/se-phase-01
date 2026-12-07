@@ -358,6 +358,32 @@ class ShowtimeServiceTest {
 		}
 	}
 
+	@Test
+	void listEpochIncrementsOnWritesAndSeatMapDataReusesCachedPricedSeats() {
+		Showtime showtime = withSeats();
+		Instant now = Instant.parse("2026-10-01T13:00:00Z");
+		booking(showtime, BookingStatus.PENDING, now.plusSeconds(60), standard);
+		booking(showtime, BookingStatus.CONFIRMED, now.minusSeconds(60), vip);
+
+		SeatMapData first = service.seatMapData(showtime.id(), now);
+		SeatMapData second = service.seatMapData(showtime.id(), now);
+
+		assertThat(first.showtimeId()).isEqualTo(showtime.id());
+		assertThat(second.pricedSeats()).isSameAs(first.pricedSeats());
+		assertThat(first.statuses()).containsEntry(standard.id(), SeatStatus.HELD)
+			.containsEntry(vip.id(), SeatStatus.SOLD);
+
+		long initialEpoch = service.listEpoch();
+		UUID movieId = movie(90);
+		Auditorium auditorium = auditoriumRows.save(new Auditorium(UUID.randomUUID(), UUID.randomUUID(), "Hall", 1, 1,
+			List.of(new Seat(UUID.randomUUID(), "A", 1, SeatType.STANDARD))));
+		Showtime created = service.create(movieId, auditorium.id(), STARTS_AT.plusSeconds(20_000), 100_000);
+		assertThat(service.listEpoch()).isEqualTo(initialEpoch + 1);
+
+		service.cancel(created.id(), CancellationReason.EMERGENCY, null, STARTS_AT);
+		assertThat(service.listEpoch()).isEqualTo(initialEpoch + 2);
+	}
+
 	private final Seat standard = new Seat(UUID.randomUUID(), "A", 1, SeatType.STANDARD);
 	private final Seat vip = new Seat(UUID.randomUUID(), "B", 1, SeatType.VIP);
 	private final Seat couple = new Seat(UUID.randomUUID(), "C", 1, SeatType.COUPLE);
