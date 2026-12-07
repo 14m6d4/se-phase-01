@@ -152,7 +152,7 @@ public class JpaSeatInventory implements SeatInventory {
 		this.auditLogs = auditLogs != null ? auditLogs : AuditLogRepository.noop();
 		this.jdbc = jdbc;
 		this.claim = switch (strategy) {
-			case UNIQUE, SINGLE_WRITER -> new UniqueClaim(jpa, transaction, this.metrics, strategy.value());
+			case UNIQUE, SINGLE_WRITER -> new UniqueClaim(jpa, transaction, this.metrics, strategy.value(), jdbc);
 			case SHOWTIME_LOCK -> new ShowtimeLockClaim(jpa, transaction, this.metrics, strategy.value());
 			case SEAT_ROWS -> new SeatRowsClaim(jpa, transaction, this.metrics, strategy.value());
 		};

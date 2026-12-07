@@ -10,9 +10,15 @@ public final class ConstraintViolations {
 	}
 
 	public static boolean hasConstraint(Throwable error, String constraintName) {
+		String quotedConstraint = "\"" + constraintName + "\"";
 		for (Throwable cause = error; cause != null; cause = cause.getCause()) {
 			if (cause instanceof ConstraintViolationException violation
 				&& constraintName.equals(violation.getConstraintName())) {
+				return true;
+			}
+			if (cause instanceof SQLException sql
+				&& sql.getMessage() != null
+				&& sql.getMessage().contains(quotedConstraint)) {
 				return true;
 			}
 		}
