@@ -82,10 +82,16 @@ public class JpaSeatInventory implements SeatInventory {
 		select customer_id, status from booking where id = ?
 		""";
 
-	private record OccupiedSeatRow(UUID seatId, String status) {}
-
-	private static OccupiedSeatRow mapOccupiedSeat(ResultSet rs, int rowNum) throws SQLException {
-		return new OccupiedSeatRow(rs.getObject("seat_id", UUID.class), rs.getString("status"));
+	private static Map<UUID, SeatStatus> extractOccupiedSeats(ResultSet rs) throws SQLException {
+		if (!rs.next()) {
+			return Map.of();
+		}
+		Map<UUID, SeatStatus> map = new HashMap<>();
+		do {
+			map.put(rs.getObject("seat_id", UUID.class),
+				"PENDING".equals(rs.getString("status")) ? SeatStatus.HELD : SeatStatus.SOLD);
+		} while (rs.next());
+		return map;
 	}
 
 	private record PaidBookingRow(
@@ -458,15 +464,10 @@ public class JpaSeatInventory implements SeatInventory {
 						seat -> BookingStatus.valueOf(seat.getStatus()) == BookingStatus.PENDING ? SeatStatus.HELD
 							: SeatStatus.SOLD));
 				}
-				Map<UUID, SeatStatus> map = new HashMap<>();
-				jdbc.sql(FIND_OCCUPIED_SEATS_SQL)
+				return jdbc.sql(FIND_OCCUPIED_SEATS_SQL)
 					.param(1, showtimeId)
 					.param(2, OffsetDateTime.ofInstant(now, ZoneOffset.UTC))
-					.query(JpaSeatInventory::mapOccupiedSeat)
-					.list()
-					.forEach(row -> map.put(row.seatId(),
-						"PENDING".equals(row.status()) ? SeatStatus.HELD : SeatStatus.SOLD));
-				return map;
+					.query(JpaSeatInventory::extractOccupiedSeats);
 			});
 	}
 

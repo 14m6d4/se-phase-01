@@ -6,7 +6,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.filter.ShallowEtagHeaderFilter;
 
 /**
- * Registers weak ETag generation for public catalogue read endpoints while excluding real-time showtime seat maps.
+ * Registers weak ETag generation for public catalogue read endpoints while excluding /api/showtimes (handled O(1) in
+ * ShowtimeController without response buffering or MD5 hashing) and real-time showtime seat maps.
  */
 @Configuration
 public class CatalogueCachingConfig {
@@ -17,7 +18,7 @@ public class CatalogueCachingConfig {
 		filter.setWriteWeakETag(true);
 		FilterRegistrationBean<ShallowEtagHeaderFilter> registration = new FilterRegistrationBean<>(filter);
 		registration.addUrlPatterns("/api/movies", "/api/movies/*", "/api/cinemas", "/api/cinemas/*",
-			"/api/auditoriums/*", "/api/showtimes");
+			"/api/auditoriums/*");
 		return registration;
 	}
 }

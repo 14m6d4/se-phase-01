@@ -185,6 +185,19 @@ public class ShowtimeService {
 		return entries;
 	}
 
+	/** Returns cached immutable priced seats plus occupied statuses without allocating SeatMapEntry wrappers. */
+	public SeatMapData seatMapData(UUID id, Instant now) {
+		Showtime showtime = getScheduled(id);
+		Map<UUID, SeatStatus> statuses = inventory.statuses(id, now);
+		List<PricedSeat> priced = pricedSeatList(showtime);
+		return new SeatMapData(showtime.id(), priced, statuses);
+	}
+
+	/** Monotonically increasing version bumped whenever showtime listing cache is invalidated. */
+	public long listEpoch() {
+		return listEpoch.get();
+	}
+
 	public List<Showtime> list(Instant fromInclusive, Instant toExclusive, UUID cinemaId, UUID movieId) {
 		ListKey key = new ListKey(fromInclusive, toExclusive, cinemaId, movieId);
 		List<Showtime> cached = listCache.get(key);

@@ -175,11 +175,22 @@ class CatalogueCachingAndCompressionTest {
 		assertThat(first.headers().firstValue("Cache-Control")).hasValueSatisfying(value ->
 			assertThat(value).contains("public").contains("max-age=60"));
 		String etag = first.headers().firstValue("ETag").orElseThrow();
+		assertThat(etag).startsWith("W/\"");
 
 		HttpResponse<String> notModified = http.send(
 			HttpRequest.newBuilder(uri("/api/showtimes?date=2026-05-01")).header("If-None-Match", etag).GET().build(),
 			BodyHandlers.ofString());
 		assertThat(notModified.statusCode()).isEqualTo(304);
+		assertThat(notModified.headers().firstValue("ETag")).contains(etag);
+		assertThat(notModified.headers().firstValue("Cache-Control")).hasValueSatisfying(value ->
+			assertThat(value).contains("public").contains("max-age=60"));
+
+		HttpResponse<String> wildcard = http.send(
+			HttpRequest.newBuilder(uri("/api/showtimes?date=2026-05-01"))
+				.header("If-None-Match", "\"other\", " + etag)
+				.GET().build(),
+			BodyHandlers.ofString());
+		assertThat(wildcard.statusCode()).isEqualTo(304);
 	}
 
 	private URI uri(String path) {
