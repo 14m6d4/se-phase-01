@@ -16,8 +16,14 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -27,6 +33,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.json.JsonMapper;
 import vn.edu.uet.cinema.api.PaginationHeaders;
 import vn.edu.uet.cinema.business.PageQuery;
 import vn.edu.uet.cinema.business.account.Account;
@@ -40,17 +47,38 @@ import vn.edu.uet.cinema.config.SecurityConfig;
 @Tag(name = "Accounts", description = "Customer registration, login, token refresh, logout, and the authenticated account.")
 class AccountController {
 
+	private static final int MAX_SERIALIZED_ACCOUNT_CACHE_ENTRIES = 8192;
+	private static final HttpHeaders JSON_HEADERS = readOnlyJsonHeaders();
+
+	private record SerializedAccount(Account account, ResponseEntity<byte[]> response) {
+	}
+
 	private final AccountService accounts;
 	private final TokenIssuer tokens;
 	private final RefreshTokenService refreshTokens;
 	private final TokenBlacklist tokenBlacklist;
+	private final JsonMapper jsonMapper;
+	private final Map<UUID, SerializedAccount> serializedAccountCache = new ConcurrentHashMap<>();
 
 	AccountController(AccountService accounts, TokenIssuer tokens, RefreshTokenService refreshTokens,
 		TokenBlacklist tokenBlacklist) {
+		this(accounts, tokens, refreshTokens, tokenBlacklist, JsonMapper.shared());
+	}
+
+	@Autowired
+	AccountController(AccountService accounts, TokenIssuer tokens, RefreshTokenService refreshTokens,
+		TokenBlacklist tokenBlacklist, ObjectProvider<JsonMapper> jsonMapperProvider) {
+		this(accounts, tokens, refreshTokens, tokenBlacklist,
+			jsonMapperProvider.getIfAvailable(JsonMapper::shared));
+	}
+
+	private AccountController(AccountService accounts, TokenIssuer tokens, RefreshTokenService refreshTokens,
+		TokenBlacklist tokenBlacklist, JsonMapper jsonMapper) {
 		this.accounts = accounts;
 		this.tokens = tokens;
 		this.refreshTokens = refreshTokens;
 		this.tokenBlacklist = tokenBlacklist;
+		this.jsonMapper = jsonMapper;
 	}
 
 	@PostMapping("/api/auth/register")
@@ -116,9 +144,28 @@ class AccountController {
 	@GetMapping("/api/me")
 	@Operation(summary = "Get the authenticated account", description = "Returns the account identified by the JWT subject. "
 		+ "Any authenticated role may call this operation; if the account no longer exists the response is 404.")
+	@ApiResponse(responseCode = "200", description = "OK", content = @Content(mediaType = "*/*",
+		schema = @Schema(implementation = AccountResponse.class)))
 	@SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
-	AccountResponse me(@AuthenticationPrincipal Jwt jwt) {
-		return AccountResponse.from(accounts.get(UUID.fromString(jwt.getSubject())));
+	ResponseEntity<byte[]> me(@AuthenticationPrincipal Jwt jwt) {
+		Account account = accounts.get(SecurityConfig.subjectId(jwt));
+		SerializedAccount cached = serializedAccountCache.get(account.id());
+		if (cached != null && (cached.account() == account || cached.account().equals(account))) {
+			return cached.response();
+		}
+		byte[] bytes = jsonMapper.writeValueAsBytes(AccountResponse.from(account));
+		ResponseEntity<byte[]> response = new ResponseEntity<>(bytes, JSON_HEADERS, HttpStatus.OK);
+		if (serializedAccountCache.size() >= MAX_SERIALIZED_ACCOUNT_CACHE_ENTRIES) {
+			serializedAccountCache.clear();
+		}
+		serializedAccountCache.put(account.id(), new SerializedAccount(account, response));
+		return response;
+	}
+
+	private static HttpHeaders readOnlyJsonHeaders() {
+		HttpHeaders headers = new HttpHeaders();
+		headers.setContentType(MediaType.APPLICATION_JSON);
+		return HttpHeaders.readOnlyHttpHeaders(headers);
 	}
 
 	@PostMapping("/api/me/password")

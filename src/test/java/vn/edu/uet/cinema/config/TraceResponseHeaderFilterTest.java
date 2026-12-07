@@ -67,6 +67,21 @@ class TraceResponseHeaderFilterTest {
 		assertThat(response.getHeader(TraceResponseHeaderFilter.SPAN_ID_HEADER)).isNull();
 	}
 
+	@Test
+	void omitsTraceHeadersWhenSpanIdIsMissingFromMdc() throws Exception {
+		MDC.put("traceId", "abcdef0123456789abcdef0123456789");
+
+		TraceResponseHeaderFilter filter = new TraceResponseHeaderFilter(null);
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/me");
+		MockHttpServletResponse response = new MockHttpServletResponse();
+
+		filter.doFilter(request, response, (req, res) -> ((MockHttpServletResponse) res).setStatus(200));
+
+		assertThat(response.getStatus()).isEqualTo(200);
+		assertThat(response.getHeader(TraceResponseHeaderFilter.TRACE_ID_HEADER)).isNull();
+		assertThat(response.getHeader(TraceResponseHeaderFilter.SPAN_ID_HEADER)).isNull();
+	}
+
 	private static Tracer tracerWith(String traceId, String spanId) {
 		TraceContext context = (TraceContext) Proxy.newProxyInstance(
 			TraceContext.class.getClassLoader(),

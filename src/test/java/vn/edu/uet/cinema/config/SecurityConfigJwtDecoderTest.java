@@ -12,7 +12,13 @@ import java.util.List;
 import java.util.UUID;
 import javax.crypto.SecretKey;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -20,6 +26,9 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.JwtException;
+import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
+import org.springframework.security.oauth2.server.resource.authentication.BearerTokenAuthenticationToken;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
 import vn.edu.uet.cinema.business.account.InMemoryTokenBlacklist;
 
 /**
@@ -105,6 +114,78 @@ class SecurityConfigJwtDecoderTest {
 		clock.set(issuedAt.plus(Duration.ofMinutes(6)));
 		assertThat(decoder.decode(t1).getId()).isEqualTo(j1.getId());
 		assertThat(decoder.decode(t3).getId()).isEqualTo(j3.getId());
+	}
+
+	@Test
+	void fastBearerTokenResolverMatchesRfc6750Grammar() {
+		BearerTokenResolver resolver = SecurityConfig.fastBearerTokenResolver();
+
+		MockHttpServletRequest missing = new MockHttpServletRequest();
+		assertThat(resolver.resolve(missing)).isNull();
+
+		MockHttpServletRequest basic = new MockHttpServletRequest();
+		basic.addHeader(HttpHeaders.AUTHORIZATION, "Basic dXNlcjpwYXNz");
+		assertThat(resolver.resolve(basic)).isNull();
+
+		MockHttpServletRequest valid = new MockHttpServletRequest();
+		valid.addHeader(HttpHeaders.AUTHORIZATION, "bearer abc-DEF_123.~+/==");
+		assertThat(resolver.resolve(valid)).isEqualTo("abc-DEF_123.~+/==");
+
+		for (String bad : List.of("Bearer", "Bearer ", "Bearer   ", "Bearer bad token", "Bearer a=b")) {
+			MockHttpServletRequest malformed = new MockHttpServletRequest();
+			malformed.addHeader(HttpHeaders.AUTHORIZATION, bad);
+			assertThatThrownBy(() -> resolver.resolve(malformed))
+				.isInstanceOf(OAuth2AuthenticationException.class);
+		}
+	}
+
+	@Test
+	void cachedAuthenticationEnforcesImmediateRevocationAndExactExpiration() {
+		Instant issuedAt = Instant.parse("2026-11-26T10:00:00Z");
+		Instant expiresAt = issuedAt.plus(Duration.ofSeconds(30));
+		MutableClock clock = new MutableClock(issuedAt);
+
+		SecurityConfig security = new SecurityConfig();
+		SecretKey key = security.jwtKey("p16-cached-auth-secret-with-at-least-32-bytes");
+		JwtEncoder encoder = security.jwtEncoder(key);
+		InMemoryTokenBlacklist blacklist = new InMemoryTokenBlacklist(100, clock);
+		JwtDecoder decoder = security.jwtDecoder(key, blacklist, clock, 16, Duration.ofMinutes(5));
+		AuthenticationManager authManager = SecurityConfig.cachedJwtAuthenticationManager(decoder);
+
+		UUID userId = UUID.randomUUID();
+		JwtClaimsSet claims = JwtClaimsSet.builder()
+			.id(UUID.randomUUID().toString())
+			.subject(userId.toString())
+			.issuedAt(issuedAt)
+			.expiresAt(expiresAt)
+			.claim(SecurityConfig.ROLES_CLAIM, List.of("CUSTOMER"))
+			.build();
+		String token = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
+			.getTokenValue();
+
+		// Empty blacklist fast path caches immutable token with precomputed subjectId and authority.
+		Authentication first = authManager.authenticate(new BearerTokenAuthenticationToken(token));
+		Authentication second = authManager.authenticate(new BearerTokenAuthenticationToken(token));
+		assertThat(first).isSameAs(second);
+		assertThat(first).isInstanceOf(SecurityConfig.CachedJwtAuthenticationToken.class);
+		assertThat(((SecurityConfig.CachedJwtAuthenticationToken) first).subjectId()).isEqualTo(userId);
+		assertThat(first.getAuthorities()).extracting(Object::toString).containsExactly("ROLE_CUSTOMER");
+		((SecurityConfig.CachedJwtAuthenticationToken) first).setDetails("ignored");
+		assertThat(first.getDetails()).isNull();
+
+		// Transition from empty blacklist -> non-empty immediately rejects a cached valid token.
+		Jwt decoded = decoder.decode(token);
+		blacklist.revoke(SecurityConfig.tokenKey(decoded), expiresAt);
+		assertThatThrownBy(() -> authManager.authenticate(new BearerTokenAuthenticationToken(token)))
+			.isInstanceOf(InvalidBearerTokenException.class);
+
+		// Separate token hits empty/non-empty exact-millisecond boundary without clock-skew resurrection.
+		String secondToken = encodeToken(encoder, issuedAt, expiresAt);
+		assertThat(authManager.authenticate(new BearerTokenAuthenticationToken(secondToken)).isAuthenticated()).isTrue();
+		clock.set(expiresAt.minusMillis(1));
+		assertThat(authManager.authenticate(new BearerTokenAuthenticationToken(secondToken)).isAuthenticated()).isTrue();
+		clock.set(expiresAt.plusMillis(1));
+		assertThatThrownBy(() -> decoder.decode(secondToken)).isInstanceOf(BadJwtException.class);
 	}
 
 	private static String encodeToken(JwtEncoder encoder, Instant issuedAt, Instant expiresAt) {

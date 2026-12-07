@@ -11,4 +11,9 @@ public interface TokenBlacklist {
 	void revoke(String tokenId, Instant expiresAt);
 
 	boolean isRevoked(String tokenId, Instant now);
+
+	/** Fast-path hint allowing callers to skip key extraction when no tokens are currently revoked. */
+	default boolean isEmpty() {
+		return false;
+	}
 }
