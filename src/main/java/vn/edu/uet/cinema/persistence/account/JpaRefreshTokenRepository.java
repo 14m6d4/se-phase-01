@@ -99,17 +99,17 @@ class JpaRefreshTokenRepository implements RefreshTokenRepository {
 			? OffsetDateTime.ofInstant(replacement.revokedAt(), ZoneOffset.UTC)
 			: null;
 		int inserted = jdbc.sql(ROTATE_CTE_SQL)
-			.param(revokedOffset)
-			.param(replacement.id())
-			.param(previousTokenId)
-			.param(replacement.id())
-			.param(replacement.accountId())
-			.param(replacement.familyId())
-			.param(replacement.tokenHash())
-			.param(OffsetDateTime.ofInstant(replacement.createdAt(), ZoneOffset.UTC))
-			.param(OffsetDateTime.ofInstant(replacement.expiresAt(), ZoneOffset.UTC))
-			.param(replacementRevokedOffset, Types.TIMESTAMP_WITH_TIMEZONE)
-			.param(replacement.replacedByTokenId(), Types.OTHER)
+			.param(1, revokedOffset)
+			.param(2, replacement.id())
+			.param(3, previousTokenId)
+			.param(4, replacement.id())
+			.param(5, replacement.accountId())
+			.param(6, replacement.familyId())
+			.param(7, replacement.tokenHash())
+			.param(8, OffsetDateTime.ofInstant(replacement.createdAt(), ZoneOffset.UTC))
+			.param(9, OffsetDateTime.ofInstant(replacement.expiresAt(), ZoneOffset.UTC))
+			.param(10, replacementRevokedOffset, Types.TIMESTAMP_WITH_TIMEZONE)
+			.param(11, replacement.replacedByTokenId(), Types.OTHER)
 			.update();
 		return inserted == 1;
 	}
