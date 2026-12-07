@@ -30,11 +30,37 @@ class UniqueClaim implements Claim {
 
 	private static final String LOCK_SHOWTIME_SQL = "select status from showtime where id = ? for share";
 
+	private static final String FAST_HOLD_CTE_SQL = """
+		with st as (
+			select status from showtime where id = ? for share
+		),
+		ins_booking as (
+			insert into booking (id, customer_id, showtime_id, status, created_at, expires_at)
+			select ?, ?, ?, ?, ?, ?
+			from st
+			where st.status <> 'CANCELLED'
+			returning id
+		),
+		ins_seats as (
+			insert into booked_seat (booking_id, showtime_id, seat_id, price)
+			select b.id, ?, s.seat_id, s.price
+			from ins_booking b
+			cross join unnest(cast(? as uuid[]), cast(? as bigint[])) as s(seat_id, price)
+		)
+		select status from st
+		""";
+
 	private static final String DELETE_LAPSED_HOLDS_SQL = """
-		delete from booking b
-		where (b.customer_id = ?
-			or b.id in (select s.booking_id from booked_seat s where s.showtime_id = ? and s.seat_id = any (?)))
-		  and b.status = 'PENDING' and b.expires_at <= ?
+		with doomed as (
+			select id from booking
+			where customer_id = ? and status = 'PENDING' and expires_at <= ?
+			union
+			select b.id from booked_seat s
+			join booking b on b.id = s.booking_id
+			where s.showtime_id = ? and s.seat_id = any (?)
+			  and b.status = 'PENDING' and b.expires_at <= ?
+		)
+		delete from booking where id in (select id from doomed)
 		""";
 
 	private static final String INSERT_BOOKING_AND_SEATS_SQL = """
@@ -93,6 +119,12 @@ class UniqueClaim implements Claim {
 		if (seatCount > 1) {
 			sortedSeats.sort(Comparator.comparing(BookedSeat::seatId));
 		}
+		if (jdbc == null) {
+			for (int i = 0; i < seatCount; i++) {
+				requestedSeatIds.add(inputSeats.get(i).seatId());
+			}
+			return holdWithJpa(booking, now, requestedSeatIds);
+		}
 		UUID[] seatIdArray = new UUID[seatCount];
 		Long[] priceArray = new Long[seatCount];
 		for (int i = 0; i < seatCount; i++) {
@@ -103,41 +135,92 @@ class UniqueClaim implements Claim {
 		}
 		Instant createdAt = booking.createdAt().truncatedTo(ChronoUnit.MICROS);
 		Instant expiresAt = booking.expiresAt().truncatedTo(ChronoUnit.MICROS);
-		OffsetDateTime nowOffset = OffsetDateTime.ofInstant(now, ZoneOffset.UTC);
+		OffsetDateTime nowOffset = OffsetDateTime.ofInstant(now.truncatedTo(ChronoUnit.MICROS), ZoneOffset.UTC);
 		OffsetDateTime createdOffset = OffsetDateTime.ofInstant(createdAt, ZoneOffset.UTC);
 		OffsetDateTime expiresOffset = OffsetDateTime.ofInstant(expiresAt, ZoneOffset.UTC);
 
+		return holdWithJdbcFastPath(booking, sortedSeats, requestedSeatIds, seatIdArray, priceArray,
+			createdAt, expiresAt, nowOffset, createdOffset, expiresOffset);
+	}
+
+	private HoldOutcome holdWithJdbcFastPath(Booking booking, List<BookedSeat> sortedSeats, List<UUID> requestedSeatIds,
+		UUID[] seatIdArray, Long[] priceArray, Instant createdAt, Instant expiresAt, OffsetDateTime nowOffset,
+		OffsetDateTime createdOffset, OffsetDateTime expiresOffset) {
 		long[] bodyEnd = {-1L};
 		boolean[] rollbackOnly = {false};
 		try {
 			HoldOutcome outcome = transaction.execute(status -> {
-				// First, always (ADR 0005): a cancel then waits for this Booking, or has committed and is seen here.
-				String showtimeStatus = metrics.timeLockQuery("showtime_share", "hold", "lock_showtime", strategy, () ->
-					jdbc != null
-						? jdbc.sql(LOCK_SHOWTIME_SQL).param(booking.showtimeId()).query(String.class).optional()
-							.orElse(null)
-						: jpa.lockShowtimeStatus(booking.showtimeId()));
+				String showtimeStatus = metrics.timeLockQuery("showtime_share", "hold", "persist_booking", strategy,
+					() -> jdbc.sql(FAST_HOLD_CTE_SQL)
+						.param(1, booking.showtimeId())
+						.param(2, booking.id())
+						.param(3, booking.customerId())
+						.param(4, booking.showtimeId())
+						.param(5, booking.status().name())
+						.param(6, createdOffset)
+						.param(7, expiresOffset)
+						.param(8, booking.showtimeId())
+						.param(9, sqlArray("uuid", seatIdArray))
+						.param(10, sqlArray("bigint", priceArray))
+						.query(String.class)
+						.optional()
+						.orElse(null));
+				if (showtimeStatus == null) {
+					status.setRollbackOnly();
+					rollbackOnly[0] = true;
+					return new HoldOutcome.ShowtimeGone();
+				}
 				if ("CANCELLED".equals(showtimeStatus)) {
 					status.setRollbackOnly();
 					rollbackOnly[0] = true;
 					return new HoldOutcome.ShowtimeCancelled();
 				}
-				metrics.timeDbQuery("hold", "delete_lapsed_holds", strategy, () -> {
-					if (jdbc != null) {
-						jdbc.sql(DELETE_LAPSED_HOLDS_SQL)
-							.param(1, booking.customerId())
-							.param(2, booking.showtimeId())
-							.param(3, sqlArray("uuid", seatIdArray))
-							.param(4, nowOffset)
-							.update();
-					} else {
-						jpa.deleteLapsedHolds(booking.customerId(), booking.showtimeId(), requestedSeatIds, now);
-					}
-				});
+				bodyEnd[0] = System.nanoTime();
+				return new HoldOutcome.Held(new Booking(booking.id(), booking.customerId(), booking.showtimeId(),
+					booking.status(), createdAt, expiresAt, sortedSeats));
+			});
+			if (bodyEnd[0] > 0 && !rollbackOnly[0]) {
+				metrics.recordCommit("hold", strategy, System.nanoTime() - bodyEnd[0]);
+			}
+			return outcome;
+		} catch (DataIntegrityViolationException e) {
+			return resolveJdbcConflict(e, booking, sortedSeats, requestedSeatIds, seatIdArray, priceArray,
+				createdAt, expiresAt, nowOffset, createdOffset, expiresOffset, true);
+		}
+	}
+
+	private HoldOutcome holdWithJdbcFallbackCleanup(Booking booking, List<BookedSeat> sortedSeats,
+		List<UUID> requestedSeatIds, UUID[] seatIdArray, Long[] priceArray, Instant createdAt, Instant expiresAt,
+		OffsetDateTime nowOffset, OffsetDateTime createdOffset, OffsetDateTime expiresOffset) {
+		long[] bodyEnd = {-1L};
+		boolean[] rollbackOnly = {false};
+		try {
+			HoldOutcome outcome = transaction.execute(status -> {
+				String showtimeStatus = metrics.timeLockQuery("showtime_share", "hold", "lock_showtime", strategy,
+					() -> jdbc.sql(LOCK_SHOWTIME_SQL)
+						.param(booking.showtimeId())
+						.query(String.class)
+						.optional()
+						.orElse(null));
+				if (showtimeStatus == null) {
+					status.setRollbackOnly();
+					rollbackOnly[0] = true;
+					return new HoldOutcome.ShowtimeGone();
+				}
+				if ("CANCELLED".equals(showtimeStatus)) {
+					status.setRollbackOnly();
+					rollbackOnly[0] = true;
+					return new HoldOutcome.ShowtimeCancelled();
+				}
+				metrics.timeDbQuery("hold", "delete_lapsed_holds", strategy, () ->
+					jdbc.sql(DELETE_LAPSED_HOLDS_SQL)
+						.param(1, booking.customerId())
+						.param(2, nowOffset)
+						.param(3, booking.showtimeId())
+						.param(4, sqlArray("uuid", seatIdArray))
+						.param(5, nowOffset)
+						.update());
 				Booking saved = metrics.timeDbQuery("hold", "persist_booking", strategy, () -> {
-					if (jdbc == null) {
-						return jpa.saveAndFlush(BookingEntity.from(booking)).toBooking();
-					}
 					jdbc.sql(INSERT_BOOKING_AND_SEATS_SQL)
 						.param(1, booking.id())
 						.param(2, booking.customerId())
@@ -160,29 +243,84 @@ class UniqueClaim implements Claim {
 			}
 			return outcome;
 		} catch (DataIntegrityViolationException e) {
-			// The insert that loses the race fails here (ADR 0004).
+			return resolveJdbcConflict(e, booking, sortedSeats, requestedSeatIds, seatIdArray, priceArray,
+				createdAt, expiresAt, nowOffset, createdOffset, expiresOffset, false);
+		}
+	}
+
+	private HoldOutcome resolveJdbcConflict(DataIntegrityViolationException e, Booking booking,
+		List<BookedSeat> sortedSeats, List<UUID> requestedSeatIds, UUID[] seatIdArray, Long[] priceArray,
+		Instant createdAt, Instant expiresAt, OffsetDateTime nowOffset, OffsetDateTime createdOffset,
+		OffsetDateTime expiresOffset, boolean allowFallback) {
+		if (hasConstraint(e, "uq_booking_customer_pending")) {
+			UUID pendingId = metrics.timeDbQuery("hold", "conflict_lookup", strategy, () ->
+				jdbc.sql(FIND_LIVE_PENDING_ID_SQL)
+					.param(1, booking.customerId())
+					.param(2, nowOffset)
+					.query(UUID.class)
+					.optional()
+					.orElse(null));
+			if (pendingId == null && allowFallback) {
+				return holdWithJdbcFallbackCleanup(booking, sortedSeats, requestedSeatIds, seatIdArray, priceArray,
+					createdAt, expiresAt, nowOffset, createdOffset, expiresOffset);
+			}
+			return new HoldOutcome.CustomerHasPending(pendingId);
+		}
+		if (hasConstraint(e, "uq_booked_seat_showtime_seat")) {
+			Set<UUID> taken = Set.copyOf(metrics.timeDbQuery("hold", "conflict_lookup", strategy, () ->
+				jdbc.sql(FIND_TAKEN_SEATS_SQL)
+					.param(1, booking.showtimeId())
+					.param(2, sqlArray("uuid", seatIdArray))
+					.param(3, nowOffset)
+					.query(UUID.class)
+					.list()));
+			if (taken.isEmpty()) {
+				if (allowFallback) {
+					return holdWithJdbcFallbackCleanup(booking, sortedSeats, requestedSeatIds, seatIdArray, priceArray,
+						createdAt, expiresAt, nowOffset, createdOffset, expiresOffset);
+				}
+				return new HoldOutcome.Busy();
+			}
+			return new HoldOutcome.SeatsTaken(requestedSeatIds.stream().filter(taken::contains).toList());
+		}
+		if (hasConstraint(e, "fk_booking_showtime")) {
+			return new HoldOutcome.ShowtimeGone();
+		}
+		throw e;
+	}
+
+	private HoldOutcome holdWithJpa(Booking booking, Instant now, List<UUID> requestedSeatIds) {
+		long[] bodyEnd = {-1L};
+		boolean[] rollbackOnly = {false};
+		try {
+			HoldOutcome outcome = transaction.execute(status -> {
+				String showtimeStatus = metrics.timeLockQuery("showtime_share", "hold", "lock_showtime", strategy,
+					() -> jpa.lockShowtimeStatus(booking.showtimeId()));
+				if ("CANCELLED".equals(showtimeStatus)) {
+					status.setRollbackOnly();
+					rollbackOnly[0] = true;
+					return new HoldOutcome.ShowtimeCancelled();
+				}
+				metrics.timeDbQuery("hold", "delete_lapsed_holds", strategy, () ->
+					jpa.deleteLapsedHolds(booking.customerId(), booking.showtimeId(), requestedSeatIds, now));
+				Booking saved = metrics.timeDbQuery("hold", "persist_booking", strategy, () ->
+					jpa.saveAndFlush(BookingEntity.from(booking)).toBooking());
+				bodyEnd[0] = System.nanoTime();
+				return new HoldOutcome.Held(saved);
+			});
+			if (bodyEnd[0] > 0 && !rollbackOnly[0]) {
+				metrics.recordCommit("hold", strategy, System.nanoTime() - bodyEnd[0]);
+			}
+			return outcome;
+		} catch (DataIntegrityViolationException e) {
 			if (hasConstraint(e, "uq_booking_customer_pending")) {
 				UUID pendingId = metrics.timeDbQuery("hold", "conflict_lookup", strategy, () ->
-					jdbc != null
-						? jdbc.sql(FIND_LIVE_PENDING_ID_SQL)
-							.param(1, booking.customerId())
-							.param(2, nowOffset)
-							.query(UUID.class)
-							.optional()
-							.orElse(null)
-						: jpa.findLivePending(booking.customerId(), now).map(BookingEntity::getId).orElse(null));
+					jpa.findLivePending(booking.customerId(), now).map(BookingEntity::getId).orElse(null));
 				return new HoldOutcome.CustomerHasPending(pendingId);
 			}
 			if (hasConstraint(e, "uq_booked_seat_showtime_seat")) {
 				Set<UUID> taken = Set.copyOf(metrics.timeDbQuery("hold", "conflict_lookup", strategy, () ->
-					jdbc != null
-						? jdbc.sql(FIND_TAKEN_SEATS_SQL)
-							.param(1, booking.showtimeId())
-							.param(2, sqlArray("uuid", seatIdArray))
-							.param(3, nowOffset)
-							.query(UUID.class)
-							.list()
-						: jpa.findTakenSeats(booking.showtimeId(), requestedSeatIds, now)));
+					jpa.findTakenSeats(booking.showtimeId(), requestedSeatIds, now)));
 				return new HoldOutcome.SeatsTaken(requestedSeatIds.stream().filter(taken::contains).toList());
 			}
 			if (hasConstraint(e, "fk_booking_showtime")) {
