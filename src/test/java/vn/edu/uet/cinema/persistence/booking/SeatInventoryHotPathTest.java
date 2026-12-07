@@ -255,6 +255,48 @@ class SeatInventoryHotPathTest {
 		assertThat(movies.get(createdMovie.id())).isEqualTo(updatedMovie);
 	}
 
+	@Test
+	void p15FastPathAndLazyLapsedCleanupHandlesMixedConflictsAndGoneShowtimes() {
+		Auditorium hall = auditorium();
+		UUID showtimeId = showtime(hall);
+		UUID customer1 = customer();
+		UUID customer2 = customer();
+		UUID liveSeat = hall.seats().get(0).id();
+		UUID lapsedSeat = hall.seats().get(1).id();
+		UUID thirdSeat = hall.seats().get(2).id();
+
+		// Non-existent showtime returns ShowtimeGone from the single CTE fast path
+		HoldOutcome gone = inventory.hold(new Booking(UUID.randomUUID(), customer1, UUID.randomUUID(),
+			BookingStatus.PENDING, now, now.plusSeconds(600), List.of(new BookedSeat(liveSeat, 100_000L))), now);
+		assertThat(gone).isEqualTo(new HoldOutcome.ShowtimeGone());
+
+		// customer1 holds lapsedSeat in the past (expires before now) and customer2 holds liveSeat at now
+		Instant past = now.minusSeconds(700);
+		assertThat(inventory.hold(new Booking(UUID.randomUUID(), customer1, showtimeId, BookingStatus.PENDING,
+			past, past.plusSeconds(600), List.of(new BookedSeat(lapsedSeat, 100_000L))), past))
+			.isInstanceOf(HoldOutcome.Held.class);
+		assertThat(inventory.hold(new Booking(UUID.randomUUID(), customer2, showtimeId, BookingStatus.PENDING,
+			now, now.plusSeconds(600), List.of(new BookedSeat(liveSeat, 100_000L))), now))
+			.isInstanceOf(HoldOutcome.Held.class);
+
+		// Mixed [lapsedSeat, liveSeat] conflict reports only liveSeat without treating lapsedSeat as taken
+		HoldOutcome mixed = inventory.hold(new Booking(UUID.randomUUID(), customer(), showtimeId,
+			BookingStatus.PENDING, now, now.plusSeconds(600),
+			List.of(new BookedSeat(lapsedSeat, 100_000L), new BookedSeat(liveSeat, 100_000L))), now);
+		assertThat(mixed).isEqualTo(new HoldOutcome.SeatsTaken(List.of(liveSeat)));
+
+		// customer1's own lapsed hold on lapsedSeat does not block customer1 booking thirdSeat via fallback cleanup
+		HoldOutcome ownReclaimed = inventory.hold(new Booking(UUID.randomUUID(), customer1, showtimeId,
+			BookingStatus.PENDING, now, now.plusSeconds(600), List.of(new BookedSeat(thirdSeat, 100_000L))), now);
+		assertThat(ownReclaimed).isInstanceOf(HoldOutcome.Held.class);
+
+		// Cancelled showtime returns ShowtimeCancelled from the single CTE fast path
+		showtimes.cancel(showtimeId, CancellationReason.EMERGENCY, "Cancel test", now);
+		HoldOutcome cancelled = inventory.hold(new Booking(UUID.randomUUID(), customer(), showtimeId,
+			BookingStatus.PENDING, now, now.plusSeconds(600), List.of(new BookedSeat(lapsedSeat, 100_000L))), now);
+		assertThat(cancelled).isEqualTo(new HoldOutcome.ShowtimeCancelled());
+	}
+
 	private UUID customer() {
 		return accounts.registerCustomer("hotpath-" + UUID.randomUUID() + "@example.com", "password123", "Customer").id();
 	}
