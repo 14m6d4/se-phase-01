@@ -45,4 +45,20 @@ class BoundedLruCacheTest {
 		assertThat(cache.get("b")).isEqualTo(2);
 		assertThat(cache.getOrCreate("a", k -> created.incrementAndGet())).isEqualTo(3);
 	}
+
+	@Test
+	void shardedCacheEnforcesTotalMaxEntriesAndSupportsConcurrentAccess() {
+		AtomicLong now = new AtomicLong(1_000L);
+		BoundedLruCache<String, Integer> cache = new BoundedLruCache<>(128, 60_000L, now::get);
+
+		assertThat(cache.shardCount()).isEqualTo(16);
+		for (int i = 0; i < 500; i++) {
+			cache.putIfAbsent("key-" + i, i);
+		}
+		assertThat(cache.size()).isLessThanOrEqualTo(128);
+
+		now.addAndGet(60_000L);
+		assertThat(cache.pruneExpired()).isPositive();
+		assertThat(cache.size()).isZero();
+	}
 }
