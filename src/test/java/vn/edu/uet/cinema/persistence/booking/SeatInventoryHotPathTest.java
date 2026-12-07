@@ -21,6 +21,8 @@ import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import vn.edu.uet.cinema.TestcontainersConfiguration;
 import vn.edu.uet.cinema.business.ConflictException;
+import vn.edu.uet.cinema.business.PageQuery;
+import vn.edu.uet.cinema.business.PageSlice;
 import vn.edu.uet.cinema.business.account.AccountService;
 import vn.edu.uet.cinema.business.auditorium.Auditorium;
 import vn.edu.uet.cinema.business.auditorium.AuditoriumService;
@@ -29,11 +31,14 @@ import vn.edu.uet.cinema.business.booking.PaymentTransaction;
 import vn.edu.uet.cinema.business.booking.PaymentTransactionRepository;
 import vn.edu.uet.cinema.business.booking.PaymentTransactionStatus;
 import vn.edu.uet.cinema.business.booking.PaymentTransactionType;
+import vn.edu.uet.cinema.business.cinema.Cinema;
 import vn.edu.uet.cinema.business.cinema.CinemaService;
 import vn.edu.uet.cinema.business.movie.AgeRating;
+import vn.edu.uet.cinema.business.movie.Movie;
 import vn.edu.uet.cinema.business.movie.MovieService;
 import vn.edu.uet.cinema.business.showtime.Showtime;
 import vn.edu.uet.cinema.business.showtime.ShowtimeService;
+import vn.edu.uet.cinema.business.showtime.inventory.AbandonOutcome;
 import vn.edu.uet.cinema.business.showtime.inventory.BookedSeat;
 import vn.edu.uet.cinema.business.showtime.inventory.Booking;
 import vn.edu.uet.cinema.business.showtime.inventory.BookingStatus;
@@ -174,6 +179,80 @@ class SeatInventoryHotPathTest {
 			BookingStatus.PENDING, afterExpiry, afterExpiry.plusSeconds(600),
 			List.of(new BookedSeat(lowerSeat, 100_000L))), afterExpiry);
 		assertThat(reclaimed).isInstanceOf(HoldOutcome.Held.class);
+	}
+
+	@Test
+	void abandonViaJdbcClientDeletesPendingAndReportsNotPendingOrGone() {
+		Auditorium hall = auditorium();
+		UUID showtimeId = showtime(hall);
+		UUID owner = customer();
+		UUID stranger = customer();
+		UUID seat1 = hall.seats().get(0).id();
+		UUID seat2 = hall.seats().get(1).id();
+
+		Booking pending = bookings.book(owner, showtimeId, List.of(seat1), now);
+		assertThat(inventory.abandon(stranger, pending.id())).isEqualTo(new AbandonOutcome.Gone());
+		assertThat(inventory.abandon(owner, pending.id())).isEqualTo(new AbandonOutcome.Abandoned());
+		assertThat(inventory.abandon(owner, pending.id())).isEqualTo(new AbandonOutcome.Gone());
+
+		Booking paid = bookings.book(owner, showtimeId, List.of(seat2), now);
+		bookings.pay(owner, paid.id(), now);
+		assertThat(inventory.abandon(owner, paid.id())).isEqualTo(new AbandonOutcome.NotPending(BookingStatus.CONFIRMED));
+	}
+
+	@Test
+	void bookingHistoryJdbcBatchingHandlesPagesAndOutOfRangePage() {
+		Auditorium hall = auditorium();
+		UUID showtimeId = showtime(hall);
+		UUID customerId = customer();
+		UUID seat1 = hall.seats().get(0).id();
+		UUID seat2 = hall.seats().get(1).id();
+		UUID seat3 = hall.seats().get(2).id();
+
+		Booking first = bookings.book(customerId, showtimeId, List.of(seat1, seat2), now);
+		bookings.pay(customerId, first.id(), now);
+		Booking second = bookings.book(customerId, showtimeId, List.of(seat3), now.plusSeconds(5));
+
+		PageSlice<Booking> page0 = bookings.list(customerId, new PageQuery(0, 1));
+		assertThat(page0.totalElements()).isEqualTo(2);
+		assertThat(page0.items()).hasSize(1);
+		assertThat(page0.items().get(0).id()).isEqualTo(second.id());
+		assertThat(page0.items().get(0).seats()).hasSize(1);
+
+		PageSlice<Booking> page1 = bookings.list(customerId, new PageQuery(1, 1));
+		assertThat(page1.totalElements()).isEqualTo(2);
+		assertThat(page1.items()).hasSize(1);
+		assertThat(page1.items().get(0).id()).isEqualTo(first.id());
+		assertThat(page1.items().get(0).seats()).hasSize(2);
+
+		PageSlice<Booking> outOfRange = bookings.list(customerId, new PageQuery(5, 1));
+		assertThat(outOfRange.items()).isEmpty();
+		assertThat(outOfRange.totalElements()).isEqualTo(2);
+	}
+
+	@Test
+	void movieAndCinemaCachesHitAndInvalidateOnWrite() {
+		Cinema createdCinema = cinemas.create("Cache Cinema " + UUID.randomUUID(), "1 Cache St");
+		Cinema cinemaHit1 = cinemas.get(createdCinema.id());
+		Cinema cinemaHit2 = cinemas.get(createdCinema.id());
+		assertThat(cinemaHit1).isSameAs(cinemaHit2);
+		assertThat(cinemas.list()).isSameAs(cinemas.list());
+		assertThat(cinemas.list(new PageQuery(0, 10))).isSameAs(cinemas.list(new PageQuery(0, 10)));
+
+		Cinema updatedCinema = cinemas.update(createdCinema.id(), "Updated Cache Cinema", "2 Cache St");
+		assertThat(cinemas.get(createdCinema.id())).isEqualTo(updatedCinema);
+
+		Movie createdMovie = movies.create("Cache Movie", "Desc", 100, "Drama", AgeRating.P,
+			LocalDate.parse("2026-09-01"), "poster");
+		Movie movieHit1 = movies.get(createdMovie.id());
+		Movie movieHit2 = movies.get(createdMovie.id());
+		assertThat(movieHit1).isSameAs(movieHit2);
+		assertThat(movies.list()).isSameAs(movies.list());
+		assertThat(movies.list(new PageQuery(0, 10))).isSameAs(movies.list(new PageQuery(0, 10)));
+
+		Movie updatedMovie = movies.update(createdMovie.id(), "Updated Cache Movie", "New Desc", 110, "Action",
+			AgeRating.T13, LocalDate.parse("2026-10-01"), "poster-2");
+		assertThat(movies.get(createdMovie.id())).isEqualTo(updatedMovie);
 	}
 
 	private UUID customer() {

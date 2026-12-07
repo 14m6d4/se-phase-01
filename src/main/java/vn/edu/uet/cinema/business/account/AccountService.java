@@ -137,15 +137,19 @@ public class AccountService {
 		return account.get();
 	}
 
-	public Account get(UUID id) {
+	public Optional<Account> findById(UUID id) {
 		CachedAccount cached = accountCache.get(id);
 		long now = System.nanoTime();
 		if (cached != null && now - cached.cachedAtNanos() < ACCOUNT_CACHE_TTL_NANOS) {
-			return cached.account();
+			return Optional.of(cached.account());
 		}
-		Account loaded = accounts.findById(id).orElseThrow(() -> new NotFoundException("Account not found"));
-		cacheAccount(loaded, now);
+		Optional<Account> loaded = accounts.findById(id);
+		loaded.ifPresent(account -> cacheAccount(account, now));
 		return loaded;
+	}
+
+	public Account get(UUID id) {
+		return findById(id).orElseThrow(() -> new NotFoundException("Account not found"));
 	}
 
 	private void cacheAccount(Account account) {

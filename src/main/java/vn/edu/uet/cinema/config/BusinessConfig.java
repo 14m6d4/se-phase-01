@@ -60,9 +60,9 @@ class BusinessConfig {
 	}
 
 	@Bean
-	RefreshTokenService refreshTokenService(RefreshTokenRepository refreshTokens, AccountRepository accounts,
+	RefreshTokenService refreshTokenService(RefreshTokenRepository refreshTokens, AccountService accountService,
 		@Value("${app.jwt.refresh-token-ttl:7d}") Duration refreshTokenTtl) {
-		return new RefreshTokenService(refreshTokens, accounts, refreshTokenTtl);
+		return new RefreshTokenService(refreshTokens, accountService, refreshTokenTtl);
 	}
 
 	@Bean

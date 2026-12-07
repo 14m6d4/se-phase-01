@@ -74,6 +74,14 @@ public class JpaSeatInventory implements SeatInventory {
 		LEFT JOIN seats s ON true
 		""";
 
+	private static final String DELETE_PENDING_SQL = """
+		delete from booking where id = ? and customer_id = ? and status = 'PENDING'
+		""";
+
+	private static final String FIND_BOOKING_OWNER_STATUS_SQL = """
+		select customer_id, status from booking where id = ?
+		""";
+
 	private record OccupiedSeatRow(UUID seatId, String status) {}
 
 	private static OccupiedSeatRow mapOccupiedSeat(ResultSet rs, int rowNum) throws SQLException {
@@ -392,18 +400,34 @@ public class JpaSeatInventory implements SeatInventory {
 			outcome = transaction.execute(status -> {
 				AbandonOutcome result;
 				int deleted = metrics.timeDbQuery("abandon", "delete_pending", strategy.value(),
-					() -> jpa.deletePending(bookingId, customerId));
+					() -> jdbc != null
+						? jdbc.sql(DELETE_PENDING_SQL).param(bookingId).param(customerId).update()
+						: jpa.deletePending(bookingId, customerId));
 				if (deleted == 1) {
 					result = new AbandonOutcome.Abandoned();
 				} else {
-					result = metrics.timeDbQuery("abandon", "reload_booking", strategy.value(),
-						() -> jpa.findById(bookingId)).map(BookingEntity::toBooking)
-						.<AbandonOutcome>map(current -> {
-							if (!current.customerId().equals(customerId)) {
-								return new AbandonOutcome.Gone();
-							}
-							return new AbandonOutcome.NotPending(current.status());
-						}).orElseGet(AbandonOutcome.Gone::new);
+					result = metrics.timeDbQuery("abandon", "reload_booking", strategy.value(), () -> {
+						if (jdbc != null) {
+							return jdbc.sql(FIND_BOOKING_OWNER_STATUS_SQL)
+								.param(bookingId)
+								.query((rs, rowNum) -> {
+									UUID ownerId = rs.getObject("customer_id", UUID.class);
+									BookingStatus bookingStatus = BookingStatus.valueOf(rs.getString("status"));
+									return ownerId.equals(customerId)
+										? new AbandonOutcome.NotPending(bookingStatus)
+										: new AbandonOutcome.Gone();
+								})
+								.optional()
+								.orElseGet(AbandonOutcome.Gone::new);
+						}
+						return jpa.findById(bookingId).map(BookingEntity::toBooking)
+							.<AbandonOutcome>map(current -> {
+								if (!current.customerId().equals(customerId)) {
+									return new AbandonOutcome.Gone();
+								}
+								return new AbandonOutcome.NotPending(current.status());
+							}).orElseGet(AbandonOutcome.Gone::new);
+					});
 				}
 				rollbackOnly[0] = status.isRollbackOnly();
 				bodyEnd[0] = System.nanoTime();
