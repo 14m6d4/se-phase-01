@@ -2,7 +2,7 @@
 import http from 'k6/http';
 import exec from 'k6/execution';
 import { check, fail } from 'k6';
-import { Counter } from 'k6/metrics';
+import { Counter, Gauge } from 'k6/metrics';
 import { LOAD, MAX_VUS, arrivalRate, handleSummary, summaryOptions } from './lib/summary.js';
 import { classifyConflict, validBooking } from './lib/conflicts.js';
 import { savedTokens } from './lib/customers.js';
@@ -21,6 +21,7 @@ const tokens = savedTokens();
 // Iterations that found no unused Seat: the step ran out of seed, it did not break.
 const seatsExhausted = new Counter('seats_exhausted');
 const busyConflicts = new Counter('busy_conflicts');
+const bookSlotSpan = new Gauge('book_slot_span');
 
 export const options = {
 	...summaryOptions,
@@ -49,13 +50,16 @@ export default function ({ showtimes, seatsByAuditorium }) {
 	// A VU runs one iteration at a time, so its Customer never has two Pending Bookings.
 	const token = tokens[__VU - 1];
 	if (!token) fail(`VU ${__VU} has no Customer`);
-	const slot = slotAt(SLOT_OFFSET + exec.scenario.iterationInTest, showtimes, seatsByAuditorium);
+	const iteration = exec.scenario.iterationInTest;
+	const slot = slotAt(SLOT_OFFSET + iteration, showtimes, seatsByAuditorium);
 	if (!slot) {
 		seatsExhausted.add(1);
 		return;
 	}
 	const { showtimeId, seatId } = slot;
 	const headers = { ...JSON_HEADERS, Authorization: `Bearer ${token}` };
+	// The summary's maximum covers every slot sent to the API, even if the iteration is interrupted.
+	bookSlotSpan.add(iteration + 1);
 	const hold = http.post(`${BASE_URL}/api/bookings`, JSON.stringify({ showtimeId, seatIds: [seatId] }),
 		{ ...LOAD, headers, responseCallback: HOLD_STATUSES });
 	if (hold.status === 409 && classifyConflict(hold, seatId) === 'busy') {
