@@ -32,7 +32,7 @@ k6 run -e RATE=20 -e DURATION=10s loadtest/k6/book.js
 python3 loadtest/report.py
 ```
 
-`browse` không cần token. Với `contention` hoặc `race`, đăng nhập trước cho đúng nhóm khách hàng của chúng (`-e FIRST=2001` hoặc `-e FIRST=4001`) và truyền `-e STEP=<n>` để mỗi lần chạy dùng một suất chiếu mới. Với lần chạy `book` thứ hai, truyền `-e SLOT_OFFSET=<số iteration đã chạy>` để không dùng lại ghế cũ. Chạy test của các helper bằng `python3 loadtest/test_loadtest.py` (cần Python và Node).
+`browse` không cần token. Với `contention` hoặc `race`, đăng nhập trước cho đúng nhóm khách hàng của chúng (`-e FIRST=2001` hoặc `-e FIRST=4001`) và truyền `-e STEP=<n>` để mỗi lần chạy dùng một suất chiếu mới. Khi chạy `book` liên tiếp, cộng `metrics.book_slot_span.values.max` trong `summary.json` vào `SLOT_OFFSET` của lượt vừa chạy rồi truyền kết quả qua `-e SLOT_OFFSET` cho lượt kế tiếp. Chạy test của các helper bằng `python3 loadtest/test_loadtest.py` (cần Python và Node).
 
 ## Chạy trên Kaggle
 
