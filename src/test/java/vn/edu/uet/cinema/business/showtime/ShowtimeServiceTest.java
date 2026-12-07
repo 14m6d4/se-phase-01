@@ -308,6 +308,56 @@ class ShowtimeServiceTest {
 		assertThat(auditLogs.all().get(3).details()).contains("\"purgedLapsedHolds\":1");
 	}
 
+	@Test
+	void listCachesResultsAndInvalidatesOnCreateCancelAndDelete() {
+		AtomicInteger listReads = new AtomicInteger();
+		InMemoryShowtimes countingRepo = new InMemoryShowtimes(auditoriumRows, auditLogs) {
+			@Override
+			public List<Showtime> findByStartsAtBetween(Instant fromInclusive, Instant toExclusive, UUID cinemaId,
+				UUID movieId) {
+				listReads.incrementAndGet();
+				return super.findByStartsAtBetween(fromInclusive, toExclusive, cinemaId, movieId);
+			}
+		};
+		InMemorySeatInventory countingInventory = new InMemorySeatInventory(countingRepo, auditLogs);
+		ShowtimeService cached = new ShowtimeService(movies, auditoriums, countingRepo, countingInventory);
+		UUID movieId = movie(120);
+		Instant from = STARTS_AT.minusSeconds(3600);
+		Instant to = STARTS_AT.plusSeconds(86_400);
+
+		Showtime first = cached.create(movieId, auditoriumId, STARTS_AT, 100_000);
+		assertThat(cached.list(from, to, null, null)).containsExactly(first);
+		assertThat(cached.list(from, to, null, null)).containsExactly(first);
+		assertThat(listReads).hasValue(1);
+
+		Showtime second = cached.create(movieId, auditoriumId, STARTS_AT.plusSeconds(14_400), 100_000);
+		assertThat(cached.list(from, to, null, null)).containsExactly(first, second);
+		assertThat(cached.list(from, to, null, null)).containsExactly(first, second);
+		assertThat(listReads).hasValue(2);
+
+		cached.cancel(first.id(), CancellationReason.EMERGENCY, null, STARTS_AT.minusSeconds(60));
+		assertThat(cached.list(from, to, null, null)).containsExactly(second);
+		assertThat(listReads).hasValue(3);
+
+		cached.delete(second.id(), STARTS_AT.minusSeconds(60));
+		assertThat(cached.list(from, to, null, null)).isEmpty();
+		assertThat(listReads).hasValue(4);
+	}
+
+	@Test
+	void seatMapReusesCachedPricedSeatWrappersAcrossCalls() {
+		Showtime showtime = withSeats();
+		Instant now = Instant.parse("2026-10-01T13:00:00Z");
+
+		List<SeatMapEntry> first = service.seatMap(showtime.id(), now);
+		List<SeatMapEntry> second = service.seatMap(showtime.id(), now);
+
+		assertThat(first).hasSameSizeAs(second);
+		for (int i = 0; i < first.size(); i++) {
+			assertThat(second.get(i).seat()).isSameAs(first.get(i).seat());
+		}
+	}
+
 	private final Seat standard = new Seat(UUID.randomUUID(), "A", 1, SeatType.STANDARD);
 	private final Seat vip = new Seat(UUID.randomUUID(), "B", 1, SeatType.VIP);
 	private final Seat couple = new Seat(UUID.randomUUID(), "C", 1, SeatType.COUPLE);

@@ -1,12 +1,14 @@
 package vn.edu.uet.cinema.business.showtime;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import vn.edu.uet.cinema.business.ConflictException;
 import vn.edu.uet.cinema.business.NotFoundException;
 import vn.edu.uet.cinema.business.audit.AuditAction;
@@ -26,6 +28,11 @@ import vn.edu.uet.cinema.business.showtime.inventory.SeatStatus;
 public class ShowtimeService {
 
 	private static final int MAX_NOTE_LENGTH = 200;
+	private static final int MAX_LIST_CACHE_ENTRIES = 1024;
+	private static final int MAX_PRICED_SEATS_CACHE_ENTRIES = 4096;
+
+	private record ListKey(Instant fromInclusive, Instant toExclusive, UUID cinemaId, UUID movieId) {
+	}
 
 	private final MovieService movies;
 	private final AuditoriumService auditoriums;
@@ -34,6 +41,9 @@ public class ShowtimeService {
 	private final Map<UUID, List<Seat>> layouts = new ConcurrentHashMap<>();
 	private final Map<UUID, Map<UUID, Seat>> seatsByIdCache = new ConcurrentHashMap<>();
 	private final Map<UUID, Showtime> scheduledCache = new ConcurrentHashMap<>();
+	private final Map<UUID, List<PricedSeat>> pricedSeatsCache = new ConcurrentHashMap<>();
+	private final Map<ListKey, List<Showtime>> listCache = new ConcurrentHashMap<>();
+	private final AtomicLong listEpoch = new AtomicLong();
 
 	public ShowtimeService(MovieService movies, AuditoriumService auditoriums, ShowtimeRepository showtimes,
 		SeatInventory inventory) {
@@ -62,21 +72,24 @@ public class ShowtimeService {
 			throw new ConflictException("Auditorium has an overlapping Showtime");
 		}
 		Showtime showtime = new Showtime(UUID.randomUUID(), movieId, auditoriumId, startsAt, endsAt, basePrice);
+		Showtime saved;
 		if (actorId == null) {
-			return showtimes.save(showtime);
+			saved = showtimes.save(showtime);
+		} else {
+			Instant timestamp = now != null ? now : Instant.now();
+			String details = AuditDetails.builder()
+				.put("movieId", movieId)
+				.put("auditoriumId", auditoriumId)
+				.put("startsAt", startsAt)
+				.put("endsAt", endsAt)
+				.put("basePrice", basePrice)
+				.toJson();
+			AuditLog auditLog = AuditLog.of(actorId, AuditAction.SHOWTIME_CREATED, AuditTargetType.SHOWTIME,
+				showtime.id(), details, timestamp);
+			saved = showtimes.save(showtime, auditLog);
 		}
-		Instant timestamp = now != null ? now : Instant.now();
-		String details = AuditDetails.builder()
-			.put("movieId", movieId)
-			.put("auditoriumId", auditoriumId)
-			.put("startsAt", startsAt)
-			.put("endsAt", endsAt)
-			.put("basePrice", basePrice)
-			.toJson();
-		AuditLog auditLog = AuditLog.of(actorId, AuditAction.SHOWTIME_CREATED, AuditTargetType.SHOWTIME,
-			showtime.id(), details, timestamp);
-		Showtime saved = showtimes.save(showtime, auditLog);
-		if (saved.status() == ShowtimeStatus.SCHEDULED) {
+		invalidateListCache();
+		if (actorId != null && saved.status() == ShowtimeStatus.SCHEDULED) {
 			scheduledCache.put(saved.id(), saved);
 		}
 		return saved;
@@ -99,6 +112,7 @@ public class ShowtimeService {
 		Showtime showtime = get(id);
 		if (showtime.status() == ShowtimeStatus.CANCELLED) {
 			scheduledCache.remove(id);
+			pricedSeatsCache.remove(id);
 			throw new ConflictException("Showtime is Cancelled");
 		}
 		return showtime;
@@ -106,9 +120,11 @@ public class ShowtimeService {
 
 	/** The Seats of the Showtime's Auditorium in layout order, each priced from its Seat Type, keyed by Seat id. */
 	public Map<UUID, PricedSeat> pricedSeats(Showtime showtime) {
-		Map<UUID, PricedSeat> priced = new LinkedHashMap<>();
-		layout(showtime.auditoriumId()).forEach(seat -> priced.put(seat.id(),
-			new PricedSeat(seat, SeatPricing.price(seat.type(), showtime.basePrice()))));
+		List<PricedSeat> pricedList = pricedSeatList(showtime);
+		Map<UUID, PricedSeat> priced = new LinkedHashMap<>(pricedList.size() * 2);
+		for (PricedSeat ps : pricedList) {
+			priced.put(ps.seat().id(), ps);
+		}
 		return priced;
 	}
 
@@ -138,20 +154,61 @@ public class ShowtimeService {
 		return seats != null ? seats : layouts.computeIfAbsent(auditoriumId, id -> auditoriums.get(id).seats());
 	}
 
+	private List<PricedSeat> pricedSeatList(Showtime showtime) {
+		List<PricedSeat> cached = pricedSeatsCache.get(showtime.id());
+		if (cached != null) {
+			return cached;
+		}
+		List<Seat> seats = layout(showtime.auditoriumId());
+		long basePrice = showtime.basePrice();
+		List<PricedSeat> computed = new ArrayList<>(seats.size());
+		for (Seat seat : seats) {
+			computed.add(new PricedSeat(seat, SeatPricing.price(seat.type(), basePrice)));
+		}
+		List<PricedSeat> immutable = Collections.unmodifiableList(computed);
+		if (pricedSeatsCache.size() >= MAX_PRICED_SEATS_CACHE_ENTRIES) {
+			pricedSeatsCache.clear();
+		}
+		List<PricedSeat> existing = pricedSeatsCache.putIfAbsent(showtime.id(), immutable);
+		return existing != null ? existing : immutable;
+	}
+
 	/** Every Seat of a Scheduled Showtime with its price and status at {@code now}. */
 	public List<SeatMapEntry> seatMap(UUID id, Instant now) {
 		Showtime showtime = getScheduled(id);
 		Map<UUID, SeatStatus> statuses = inventory.statuses(id, now);
-		long basePrice = showtime.basePrice();
-		return layout(showtime.auditoriumId()).stream()
-			.map(seat -> new SeatMapEntry(
-				new PricedSeat(seat, SeatPricing.price(seat.type(), basePrice)),
-				statuses.getOrDefault(seat.id(), SeatStatus.AVAILABLE)))
-			.toList();
+		List<PricedSeat> priced = pricedSeatList(showtime);
+		List<SeatMapEntry> entries = new ArrayList<>(priced.size());
+		for (PricedSeat ps : priced) {
+			entries.add(new SeatMapEntry(ps, statuses.getOrDefault(ps.seat().id(), SeatStatus.AVAILABLE)));
+		}
+		return entries;
 	}
 
 	public List<Showtime> list(Instant fromInclusive, Instant toExclusive, UUID cinemaId, UUID movieId) {
-		return showtimes.findByStartsAtBetween(fromInclusive, toExclusive, cinemaId, movieId);
+		ListKey key = new ListKey(fromInclusive, toExclusive, cinemaId, movieId);
+		List<Showtime> cached = listCache.get(key);
+		if (cached != null) {
+			return cached;
+		}
+		long epochBeforeRead = listEpoch.get();
+		List<Showtime> loaded = List.copyOf(showtimes.findByStartsAtBetween(fromInclusive, toExclusive, cinemaId, movieId));
+		// Skip caching if a write happened during the DB read so stale snapshots cannot survive invalidation.
+		if (listEpoch.get() == epochBeforeRead) {
+			if (listCache.size() >= MAX_LIST_CACHE_ENTRIES) {
+				listCache.clear();
+			}
+			listCache.putIfAbsent(key, loaded);
+			if (listEpoch.get() != epochBeforeRead) {
+				listCache.remove(key, loaded);
+			}
+		}
+		return loaded;
+	}
+
+	private void invalidateListCache() {
+		listEpoch.incrementAndGet();
+		listCache.clear();
 	}
 
 	/** Its Pending Bookings are deleted and its Confirmed ones become Refunded. A blank note counts as no note. */
@@ -173,8 +230,10 @@ public class ShowtimeService {
 			? inventory.cancel(id, cancellation, now)
 			: inventory.cancel(actorId, id, cancellation, now);
 		scheduledCache.remove(id);
+		pricedSeatsCache.remove(id);
 		return switch (outcome) {
 			case CancelOutcome.Cancelled cancelled -> {
+				invalidateListCache();
 				Showtime showtime = get(id);
 				yield new Showtime(showtime.id(), showtime.movieId(),
 					showtime.auditoriumId(), showtime.startsAt(), showtime.endsAt(), showtime.basePrice(),
@@ -193,12 +252,12 @@ public class ShowtimeService {
 
 	public void delete(UUID actorId, UUID id, Instant now) {
 		scheduledCache.remove(id);
+		pricedSeatsCache.remove(id);
 		DeleteOutcome outcome = actorId == null
 			? inventory.delete(id, now)
 			: inventory.delete(actorId, id, now);
 		switch (outcome) {
-			case DeleteOutcome.Deleted deleted -> {
-			}
+			case DeleteOutcome.Deleted deleted -> invalidateListCache();
 			case DeleteOutcome.HasBookings hasBookings -> throw new ConflictException("Showtime has Bookings");
 			case DeleteOutcome.NotFound notFound -> throw new NotFoundException("Showtime not found");
 		}
