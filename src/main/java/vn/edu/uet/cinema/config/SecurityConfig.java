@@ -16,6 +16,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -38,6 +39,16 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.firewall.HttpFirewall;
 import org.springframework.security.web.firewall.StrictHttpFirewall;
+import org.springframework.security.web.header.HeaderWriter;
+import org.springframework.security.web.header.writers.ContentSecurityPolicyHeaderWriter;
+import org.springframework.security.web.header.writers.CrossOriginEmbedderPolicyHeaderWriter.CrossOriginEmbedderPolicy;
+import org.springframework.security.web.header.writers.CrossOriginOpenerPolicyHeaderWriter.CrossOriginOpenerPolicy;
+import org.springframework.security.web.header.writers.CrossOriginResourcePolicyHeaderWriter.CrossOriginResourcePolicy;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.AnyRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import vn.edu.uet.cinema.business.account.InMemoryTokenBlacklist;
 import vn.edu.uet.cinema.business.account.PasswordHasher;
 import vn.edu.uet.cinema.business.account.TokenBlacklist;
@@ -57,6 +68,11 @@ public class SecurityConfig {
 
 	static final int DEFAULT_JWT_CACHE_MAX_ENTRIES = 4096;
 	static final Duration DEFAULT_JWT_CACHE_TTL = Duration.ofMinutes(15);
+	static final String DEFAULT_CONTENT_SECURITY_POLICY = "default-src 'self'; frame-ancestors 'none'";
+	static final String SWAGGER_UI_CONTENT_SECURITY_POLICY =
+		"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'";
+	static final String PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=()";
+	static final long HSTS_MAX_AGE_SECONDS = Duration.ofDays(365).toSeconds();
 
 	private static final String[] CATALOGUE = {"/api/cinemas/**", "/api/auditoriums/**", "/api/movies/**",
 		"/api/showtimes/**"};
@@ -70,13 +86,33 @@ public class SecurityConfig {
 		@Value("${springdoc.api-docs.enabled:true}") boolean apiDocsEnabled) throws Exception {
 		AuthenticationEntryPoint unauthorized = problemJson(new BearerTokenAuthenticationEntryPoint());
 		AccessDeniedHandler forbidden = problemJson(new BearerTokenAccessDeniedHandler());
+		boolean swaggerUiActive = swaggerEnabled && swaggerUiEnabled;
 		return http
 			.csrf(csrf -> csrf.disable())
 			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+			.headers(headers -> headers
+				.frameOptions(frame -> frame.deny())
+				.contentTypeOptions(Customizer.withDefaults())
+				.httpStrictTransportSecurity(hsts -> hsts
+					.includeSubDomains(true)
+					.maxAgeInSeconds(HSTS_MAX_AGE_SECONDS)
+					// Emit HSTS even behind TLS-terminating proxies or plain HTTP health probes.
+					.requestMatcher(AnyRequestMatcher.INSTANCE))
+				.referrerPolicy(referrer -> referrer
+					.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
+				.permissionsPolicyHeader(permissions -> permissions
+					.policy(PERMISSIONS_POLICY))
+				.crossOriginEmbedderPolicy(coep -> coep
+					.policy(CrossOriginEmbedderPolicy.REQUIRE_CORP))
+				.crossOriginOpenerPolicy(coop -> coop
+					.policy(CrossOriginOpenerPolicy.SAME_ORIGIN))
+				.crossOriginResourcePolicy(corp -> corp
+					.policy(CrossOriginResourcePolicy.SAME_ORIGIN))
+				.addHeaderWriter(contentSecurityPolicyWriter(swaggerUiActive)))
 			.authorizeHttpRequests(auth -> {
 				auth.requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/refresh", "/error",
 					"/actuator/health").permitAll();
-				if (swaggerEnabled && swaggerUiEnabled) {
+				if (swaggerUiActive) {
 					auth.requestMatchers(SWAGGER_UI_PATHS).permitAll();
 				} else {
 					auth.requestMatchers(SWAGGER_UI_PATHS).denyAll();
@@ -100,6 +136,28 @@ public class SecurityConfig {
 				.accessDeniedHandler(forbidden))
 			.addFilterAfter(rateLimitingFilter, BearerTokenAuthenticationFilter.class)
 			.build();
+	}
+
+	/**
+	 * Applies strict CSP globally while permitting Swagger UI data-URI icons and inline styles only when Swagger UI
+	 * is active.
+	 */
+	private static HeaderWriter contentSecurityPolicyWriter(boolean swaggerUiActive) {
+		ContentSecurityPolicyHeaderWriter strict = new ContentSecurityPolicyHeaderWriter(DEFAULT_CONTENT_SECURITY_POLICY);
+		if (!swaggerUiActive) {
+			return strict;
+		}
+		ContentSecurityPolicyHeaderWriter swagger = new ContentSecurityPolicyHeaderWriter(SWAGGER_UI_CONTENT_SECURITY_POLICY);
+		RequestMatcher swaggerUiMatcher = new OrRequestMatcher(
+			PathPatternRequestMatcher.withDefaults().matcher("/swagger-ui.html"),
+			PathPatternRequestMatcher.withDefaults().matcher("/swagger-ui/**"));
+		return (request, response) -> {
+			if (swaggerUiMatcher.matches(request)) {
+				swagger.writeHeaders(request, response);
+			} else {
+				strict.writeHeaders(request, response);
+			}
+		};
 	}
 
 	@Bean
