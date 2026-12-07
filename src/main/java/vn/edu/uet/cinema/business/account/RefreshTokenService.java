@@ -12,6 +12,7 @@ import java.util.HexFormat;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 
 /**
  * Issues, rotates, and revokes opaque refresh tokens with token-family reuse detection (S2).
@@ -23,7 +24,7 @@ public class RefreshTokenService {
 	private static final int TOKEN_BYTES = 32;
 
 	private final RefreshTokenRepository refreshTokens;
-	private final AccountRepository accounts;
+	private final Function<UUID, Optional<Account>> accountLookup;
 	private final Duration ttl;
 	private final Clock clock;
 	private final SecureRandom random;
@@ -38,8 +39,23 @@ public class RefreshTokenService {
 
 	public RefreshTokenService(RefreshTokenRepository refreshTokens, AccountRepository accounts, Duration ttl,
 		Clock clock) {
+		this(refreshTokens, Objects.requireNonNull(accounts, "accounts must not be null")::findById, ttl, clock);
+	}
+
+	public RefreshTokenService(RefreshTokenRepository refreshTokens, AccountService accountService, Duration ttl) {
+		this(refreshTokens, accountService, ttl, Clock.systemUTC());
+	}
+
+	public RefreshTokenService(RefreshTokenRepository refreshTokens, AccountService accountService, Duration ttl,
+		Clock clock) {
+		this(refreshTokens, Objects.requireNonNull(accountService, "accountService must not be null")::findById, ttl,
+			clock);
+	}
+
+	private RefreshTokenService(RefreshTokenRepository refreshTokens, Function<UUID, Optional<Account>> accountLookup,
+		Duration ttl, Clock clock) {
 		this.refreshTokens = Objects.requireNonNull(refreshTokens, "refreshTokens must not be null");
-		this.accounts = Objects.requireNonNull(accounts, "accounts must not be null");
+		this.accountLookup = Objects.requireNonNull(accountLookup, "accountLookup must not be null");
 		if (ttl == null || ttl.isZero() || ttl.isNegative()) {
 			throw new IllegalArgumentException("Refresh token TTL must be positive");
 		}
@@ -86,7 +102,7 @@ public class RefreshTokenService {
 			throw new InvalidCredentialsException("Refresh token has expired");
 		}
 
-		Account account = accounts.findById(existing.accountId())
+		Account account = accountLookup.apply(existing.accountId())
 			.orElseThrow(() -> {
 				refreshTokens.revokeByFamilyId(existing.familyId(), now);
 				return new InvalidCredentialsException("Account no longer exists");

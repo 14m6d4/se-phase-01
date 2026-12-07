@@ -2,9 +2,9 @@ package vn.edu.uet.cinema.business.booking;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import vn.edu.uet.cinema.business.ConflictException;
 import vn.edu.uet.cinema.business.NotFoundException;
@@ -51,10 +51,11 @@ public class BookingService {
 
 	public Booking book(UUID customerId, UUID showtimeId, List<UUID> seatIds, Instant now, String clientKey) {
 		antiHoarding.checkHoldAllowed(customerId, clientKey, now);
-		if (seatIds.isEmpty() || seatIds.size() > MAX_SEATS) {
+		int count = seatIds.size();
+		if (count == 0 || count > MAX_SEATS) {
 			throw new InvalidBookingException("A Booking has 1 to " + MAX_SEATS + " Seats");
 		}
-		if (Set.copyOf(seatIds).size() != seatIds.size()) {
+		if (hasDuplicateSeatId(seatIds)) {
 			throw new InvalidBookingException("Duplicate seatIds");
 		}
 		Showtime showtime = showtimes.getScheduled(showtimeId);
@@ -63,13 +64,15 @@ public class BookingService {
 		}
 		Map<UUID, Seat> seats = showtimes.seatsById(showtime.auditoriumId());
 		long basePrice = showtime.basePrice();
-		List<BookedSeat> booked = seatIds.stream().map(id -> {
+		List<BookedSeat> booked = new ArrayList<>(count);
+		for (int i = 0; i < count; i++) {
+			UUID id = seatIds.get(i);
 			Seat seat = seats.get(id);
 			if (seat == null) {
 				throw new InvalidBookingException("Seat " + id + " is not in the Showtime's Auditorium");
 			}
-			return new BookedSeat(id, SeatPricing.price(seat.type(), basePrice));
-		}).toList();
+			booked.add(new BookedSeat(id, SeatPricing.price(seat.type(), basePrice)));
+		}
 		HoldOutcome outcome = inventory.hold(new Booking(UUID.randomUUID(), customerId, showtimeId,
 			BookingStatus.PENDING, now, now.plus(HOLD), booked), now);
 		return switch (outcome) {
@@ -172,5 +175,18 @@ public class BookingService {
 				"Booking is " + notPending.status() + ", only a Pending Booking can be abandoned");
 			case AbandonOutcome.Gone gone -> throw new NotFoundException("Booking not found");
 		}
+	}
+
+	private static boolean hasDuplicateSeatId(List<UUID> seatIds) {
+		int count = seatIds.size();
+		for (int i = 0; i < count; i++) {
+			UUID candidate = seatIds.get(i);
+			for (int j = i + 1; j < count; j++) {
+				if (candidate.equals(seatIds.get(j))) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 }

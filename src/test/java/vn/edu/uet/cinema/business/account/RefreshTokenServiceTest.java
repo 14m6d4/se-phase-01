@@ -127,6 +127,37 @@ class RefreshTokenServiceTest {
 		assertThatThrownBy(() -> service.rotate(device2)).isInstanceOf(InvalidCredentialsException.class);
 	}
 
+	@Test
+	void rotateUsesAccountServiceCacheWithoutExtraRepositoryLookups() {
+		java.util.concurrent.atomic.AtomicInteger lookups = new java.util.concurrent.atomic.AtomicInteger();
+		InMemoryAccounts countingAccounts = new InMemoryAccounts() {
+			@Override
+			public java.util.Optional<Account> findById(UUID id) {
+				lookups.incrementAndGet();
+				return super.findById(id);
+			}
+		};
+		AccountService accountService = new AccountService(countingAccounts, new PasswordHasher() {
+			@Override
+			public String hash(String rawPassword) {
+				return "hashed:" + rawPassword;
+			}
+
+			@Override
+			public boolean matches(String rawPassword, String hash) {
+				return hash.equals(hash(rawPassword));
+			}
+		});
+		Account alice = accountService.registerCustomer("cached-rt@example.com", "secret123", "Alice");
+		RefreshTokenService cachedService = new RefreshTokenService(refreshTokens, accountService, Duration.ofDays(7),
+			clock);
+
+		String token1 = cachedService.issue(alice.id()).rawRefreshToken();
+		RefreshTokenService.RotatedRefreshToken rotated = cachedService.rotate(token1);
+		assertThat(rotated.account()).isEqualTo(alice);
+		assertThat(lookups).hasValue(0);
+	}
+
 	private Account saveAccount(String email) {
 		return accounts.save(new Account(UUID.randomUUID(), email, "hashed", "Test User", Role.CUSTOMER));
 	}

@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
@@ -85,16 +86,20 @@ class UniqueClaim implements Claim {
 
 	@Override
 	public HoldOutcome hold(Booking booking, Instant now) {
-		List<UUID> requestedSeatIds = booking.seats().stream().map(BookedSeat::seatId).toList();
-		List<BookedSeat> sortedSeats = booking.seats().stream()
-			.sorted(Comparator.comparing(BookedSeat::seatId))
-			.toList();
-		UUID[] seatIdArray = new UUID[sortedSeats.size()];
-		Long[] priceArray = new Long[sortedSeats.size()];
-		for (int i = 0; i < sortedSeats.size(); i++) {
-			BookedSeat seat = sortedSeats.get(i);
-			seatIdArray[i] = seat.seatId();
-			priceArray[i] = seat.price();
+		List<BookedSeat> inputSeats = booking.seats();
+		int seatCount = inputSeats.size();
+		List<UUID> requestedSeatIds = new ArrayList<>(seatCount);
+		List<BookedSeat> sortedSeats = new ArrayList<>(inputSeats);
+		if (seatCount > 1) {
+			sortedSeats.sort(Comparator.comparing(BookedSeat::seatId));
+		}
+		UUID[] seatIdArray = new UUID[seatCount];
+		Long[] priceArray = new Long[seatCount];
+		for (int i = 0; i < seatCount; i++) {
+			requestedSeatIds.add(inputSeats.get(i).seatId());
+			BookedSeat sorted = sortedSeats.get(i);
+			seatIdArray[i] = sorted.seatId();
+			priceArray[i] = sorted.price();
 		}
 		Instant createdAt = booking.createdAt().truncatedTo(ChronoUnit.MICROS);
 		Instant expiresAt = booking.expiresAt().truncatedTo(ChronoUnit.MICROS);
