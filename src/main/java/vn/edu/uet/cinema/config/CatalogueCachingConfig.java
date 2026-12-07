@@ -16,7 +16,8 @@ public class CatalogueCachingConfig {
 		ShallowEtagHeaderFilter filter = new ShallowEtagHeaderFilter();
 		filter.setWriteWeakETag(true);
 		FilterRegistrationBean<ShallowEtagHeaderFilter> registration = new FilterRegistrationBean<>(filter);
-		registration.addUrlPatterns("/api/movies", "/api/movies/*", "/api/cinemas", "/api/cinemas/*", "/api/auditoriums/*");
+		registration.addUrlPatterns("/api/movies", "/api/movies/*", "/api/cinemas", "/api/cinemas/*",
+			"/api/auditoriums/*", "/api/showtimes");
 		return registration;
 	}
 }

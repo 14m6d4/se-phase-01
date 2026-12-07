@@ -13,9 +13,13 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -27,6 +31,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import vn.edu.uet.cinema.business.auditorium.Seat;
+import vn.edu.uet.cinema.business.showtime.SeatMapEntry;
 import vn.edu.uet.cinema.business.showtime.SeatPricing;
 import vn.edu.uet.cinema.business.showtime.Showtime;
 import vn.edu.uet.cinema.business.showtime.ShowtimeService;
@@ -41,6 +46,7 @@ import vn.edu.uet.cinema.config.OpenApiConfig;
 class ShowtimeController {
 
 	private static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+	private static final CacheControl SHOWTIME_LIST_CACHE = CacheControl.maxAge(60, TimeUnit.SECONDS).cachePublic();
 
 	private final ShowtimeService showtimes;
 
@@ -62,7 +68,7 @@ class ShowtimeController {
 	@GetMapping("/api/showtimes")
 	@Operation(summary = "List showtimes for a date", description = "Returns non-cancelled showtimes starting on the given "
 		+ "Vietnam local calendar date. The date is required; cinemaId and movieId optionally filter the results. This read is public.")
-	List<ShowtimeResponse> list(
+	ResponseEntity<List<ShowtimeResponse>> list(
 		@Parameter(description = "Required Vietnam local date, interpreted from 00:00 to 24:00.", example = "2026-05-01")
 		@RequestParam LocalDate date,
 		@Parameter(description = "Optional cinema UUID filter.", example = "550e8400-e29b-41d4-a716-446655440001")
@@ -71,7 +77,12 @@ class ShowtimeController {
 		@RequestParam(required = false) UUID movieId) {
 		Instant from = date.atStartOfDay(VIETNAM_ZONE).toInstant();
 		Instant to = date.plusDays(1).atStartOfDay(VIETNAM_ZONE).toInstant();
-		return showtimes.list(from, to, cinemaId, movieId).stream().map(ShowtimeResponse::from).toList();
+		List<Showtime> matches = showtimes.list(from, to, cinemaId, movieId);
+		List<ShowtimeResponse> body = new ArrayList<>(matches.size());
+		for (Showtime showtime : matches) {
+			body.add(ShowtimeResponse.from(showtime));
+		}
+		return ResponseEntity.ok().cacheControl(SHOWTIME_LIST_CACHE).body(body);
 	}
 
 	@GetMapping("/api/showtimes/{id}")
@@ -87,8 +98,12 @@ class ShowtimeController {
 		+ "calculated VND price. An unknown showtime returns 404; a cancelled showtime returns 409. This read is public.")
 	List<SeatMapResponse> seats(
 		@Parameter(description = "Showtime UUID.", example = "550e8400-e29b-41d4-a716-446655440010") @PathVariable UUID id) {
-		return showtimes.seatMap(id, Instant.now()).stream()
-			.map(entry -> SeatMapResponse.from(entry.seat().seat(), entry.seat().price(), entry.status())).toList();
+		List<SeatMapEntry> entries = showtimes.seatMap(id, Instant.now());
+		List<SeatMapResponse> responses = new ArrayList<>(entries.size());
+		for (SeatMapEntry entry : entries) {
+			responses.add(SeatMapResponse.from(entry.seat().seat(), entry.seat().price(), entry.status()));
+		}
+		return responses;
 	}
 
 	@PostMapping("/api/showtimes/{id}/cancellation")

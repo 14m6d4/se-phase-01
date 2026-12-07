@@ -158,6 +158,30 @@ class CatalogueCachingAndCompressionTest {
 		assertThat(response.headers().firstValue("ETag")).isEmpty();
 	}
 
+	@Test
+	void publicShowtimeListExposesCacheControlAndEtag() throws Exception {
+		UUID showtimeId = UUID.randomUUID();
+		vn.edu.uet.cinema.business.showtime.Showtime showtime = new vn.edu.uet.cinema.business.showtime.Showtime(
+			showtimeId, UUID.randomUUID(), UUID.randomUUID(),
+			java.time.Instant.parse("2026-05-01T12:00:00Z"),
+			java.time.Instant.parse("2026-05-01T14:15:00Z"),
+			100_000L);
+		when(showtimes.list(any(), any(), any(), any())).thenReturn(List.of(showtime));
+
+		HttpResponse<String> first = http.send(
+			HttpRequest.newBuilder(uri("/api/showtimes?date=2026-05-01")).GET().build(),
+			BodyHandlers.ofString());
+		assertThat(first.statusCode()).isEqualTo(200);
+		assertThat(first.headers().firstValue("Cache-Control")).hasValueSatisfying(value ->
+			assertThat(value).contains("public").contains("max-age=60"));
+		String etag = first.headers().firstValue("ETag").orElseThrow();
+
+		HttpResponse<String> notModified = http.send(
+			HttpRequest.newBuilder(uri("/api/showtimes?date=2026-05-01")).header("If-None-Match", etag).GET().build(),
+			BodyHandlers.ofString());
+		assertThat(notModified.statusCode()).isEqualTo(304);
+	}
+
 	private URI uri(String path) {
 		return URI.create("http://localhost:" + port + path);
 	}
