@@ -32,7 +32,7 @@ k6 run -e RATE=20 -e DURATION=10s loadtest/k6/book.js
 python3 loadtest/report.py
 ```
 
-`browse` needs no tokens. For `contention` or `race`, log in their own Customers first (`-e FIRST=2001` or `-e FIRST=4001`) and pass `-e STEP=<n>` so each run uses a fresh Showtime. For a second `book` run, pass `-e SLOT_OFFSET=<iterations already run>` so it does not reuse Seats. Run the helper tests with `python3 loadtest/test_loadtest.py` (Python and Node required).
+`browse` needs no tokens. For `contention` or `race`, log in their own Customers first (`-e FIRST=2001` or `-e FIRST=4001`) and pass `-e STEP=<n>` so each run uses a fresh Showtime. For successive `book` runs, add `metrics.book_slot_span.values.max` from each `summary.json` to that run's `SLOT_OFFSET` and pass the result with `-e SLOT_OFFSET` on the next run. Run the helper tests with `python3 loadtest/test_loadtest.py` (Python and Node required).
 
 ## Run on Kaggle
 

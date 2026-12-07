@@ -126,6 +126,76 @@ assert.equal(slotAt(360, showtimes, seats), null);
 """)
 
 
+def test_account_vu_allocation():
+    summary = (ROOT / "loadtest/k6/lib/summary.js").read_text()
+    account = (ROOT / "loadtest/k6/account.js").read_text()
+    source = re.sub(r"^(?:import .*|export \{ handleSummary \};)$", "", summary + account, flags=re.MULTILINE)
+    source = source.replace("export default function", "function accountIteration").replace("export ", "")
+    node("""
+import assert from 'node:assert/strict';
+const loadAccount = new Function('__ENV', 'savedTokens', 'http',
+""" + json.dumps(source + "\nreturn { options, setup };") + """);
+for (const [rate, tokenCount, preAllocated, maxVUs] of [
+	[20, 2000, 50, 2000],
+	[800, 2000, 800, 2000],
+	[2400, 2000, 2000, 2000],
+	[3200, 2500, 2000, 2000],
+	[3200, 750, 750, 750],
+]) {
+	const tokens = Array.from({ length: tokenCount }, (_, i) => String(i));
+	const warmed = [];
+	const http = { batch(requests) {
+		warmed.push(...requests.map((request) => request[3].headers.Authorization));
+		return requests.map(() => ({ status: 200 }));
+	} };
+	const { options, setup } = loadAccount({ RATE: String(rate) }, () => tokens, http);
+	assert.equal(options.scenarios.account.preAllocatedVUs, preAllocated);
+	assert.equal(options.scenarios.account.maxVUs, maxVUs);
+	setup();
+	assert.deepEqual(warmed, tokens.slice(0, preAllocated).map((token) => 'Bearer ' + token));
+}
+""")
+
+
+def test_book_slot_metric():
+    allocation = (ROOT / "loadtest/k6/lib/seat-allocation.js").read_text()
+    book = (ROOT / "loadtest/k6/book.js").read_text()
+    source = re.sub(r"^(?:import .*|export \{ handleSummary \};)$", "", allocation + book, flags=re.MULTILINE)
+    source = source.replace("export default function", "function bookIteration").replace("export ", "")
+    node("""
+import assert from 'node:assert/strict';
+const __ENV = { SLOT_OFFSET: '3001' };
+const __VU = 1;
+const LOAD = {};
+const MAX_VUS = 2000;
+const summaryOptions = {};
+const savedTokens = () => ['test-token'];
+const arrivalRate = () => ({});
+const exec = { scenario: { iterationInTest: 2 } };
+class Counter { add() {} }
+const samples = [];
+class Gauge {
+	constructor(name) { assert.equal(name, 'book_slot_span'); }
+	add(value) { samples.push(value); }
+}
+const http = {
+	expectedStatuses() {},
+	post(url, body) {
+		assert.deepEqual(JSON.parse(body), { showtimeId: 's25', seatIds: ['a3'] });
+		assert.deepEqual(samples, [3]);
+		throw new Error('interrupted');
+	},
+};
+""" + source + """
+const showtimes = Array.from({ length: 26 }, (_, i) => ({ id: 's' + i, auditoriumId: 'a' }));
+const seatsByAuditorium = { a: Array.from({ length: 120 }, (_, i) => 'a' + i) };
+assert.throws(() => bookIteration({ showtimes, seatsByAuditorium }), /interrupted/);
+exec.scenario.iterationInTest = 119;  // offset + 119 is the first index outside the seed
+bookIteration({ showtimes, seatsByAuditorium });
+assert.deepEqual(samples, [3]);
+""")
+
+
 def test_conflicts():
     source = (ROOT / "loadtest/k6/lib/conflicts.js").read_text()
     node(source + """
@@ -309,6 +379,63 @@ def test_notebook_scenarios():
         else:
             assert result.returncode == 0, result.stderr
             assert ast.literal_eval(result.stdout.strip()) == (expected if selected == "all" else [selected])
+
+
+def test_notebook_book_offsets():
+    from report import metric, verdict
+
+    notebook = json.loads((ROOT / "loadtest/kaggle.ipynb").read_text())
+    cell = next(cell for cell in notebook["cells"] if cell.get("id") == "c12")
+    run_step = next(node for node in ast.walk(ast.parse("".join(cell["source"])))
+                    if isinstance(node, ast.FunctionDef) and node.name == "run_step")
+    offsets = []
+    outcomes = iter([
+        (3001, 0, 3001),    # 50 it/s for 60s can start an iteration at each endpoint
+        (2900, 100, 2901),  # a dropped arrival uses no slot, but an interrupted booking may use one
+        (6000, 0, 6001),
+        (11995, 5, None),  # an older Git ref has no span in its summary
+    ])
+
+    def k6_run(script, step_results, env):
+        assert script == "book"
+        offsets.append(env["SLOT_OFFSET"])
+        completed, dropped, span = next(outcomes)
+        metrics = {
+            "iterations": {"values": {"count": completed}},
+            "dropped_iterations": {"values": {"count": dropped}},
+            "http_req_duration{phase:load}": {"values": {"p(95)": 5}},
+            "checks": {"values": {"rate": 1}},
+        }
+        if span is not None:
+            # The most recent sample can come from a lower index on another VU.
+            metrics["book_slot_span"] = {"values": {"max": span, "value": span - 1}}
+        step_results.mkdir(parents=True, exist_ok=True)
+        (step_results / "summary.json").write_text(json.dumps({
+            "metrics": metrics, "load": {"rate": env["RATE"], "duration": env["DURATION"]},
+        }))
+
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        tokens_file = root / "tokens.json"
+        tokens_file.write_text(json.dumps(["test-token"] * 10))
+        noop = lambda: None
+        namespace = {
+            "scenario": "book", "scenario_results": root, "DURATION": "60s",
+            "FIRST_CUSTOMER": {"book": 1}, "tokens_file": tokens_file, "TOKEN_LIFETIME": 600,
+            "logged_in": 100, "slots_used": 0, "steps_run": 0, "time": SimpleNamespace(time=lambda: 100),
+            "k6_run": k6_run, "json": json, "metric": metric, "verdict": verdict,
+            "psql": lambda *args, **kwargs: "", "database_counters": lambda: (0, 0),
+            "Telemetry": lambda path: SimpleNamespace(start=noop, done=SimpleNamespace(set=noop), join=noop),
+            "TOP_STATEMENTS": "", "print": lambda *args, **kwargs: None,
+        }
+        exec(compile(ast.Module(body=[run_step], type_ignores=[]), "kaggle-c12-run-step", "exec"), namespace)
+        step = namespace["run_step"]
+        step("warmup", 50, measured=False)
+        assert step("50", 50)["dropped"] == 100
+        step("100", 100)
+        step("200", 200)
+        assert offsets == [0, 3001, 5902, 11903]
+        assert namespace["slots_used"] == 11903 + 11995 + 10
 
 
 def test_notebook_build_tail():
@@ -754,15 +881,19 @@ if __name__ == "__main__":
     test_report_verdict()
     test_charts()
     test_seat_slots()
+    test_account_vu_allocation()
+    test_book_slot_metric()
     test_conflicts()
     test_browse_setup()
     test_showtimes_scan()
     test_notebook_cells()
     test_notebook_scenarios()
+    test_notebook_book_offsets()
     test_notebook_build_tail()
     test_postgres_affinity()
     test_contention_verifier()
     test_source_bundle_paths()
     test_source_bundle_inputs()
-    print("PASS  report verdict; charts; seat slots; conflicts; browse; showtimes; notebook; PostgreSQL affinity; SQL verifier; "
+    print("PASS  report verdict; charts; seat slots; account VUs; book offsets; conflicts; browse; showtimes; notebook; "
+          "PostgreSQL affinity; SQL verifier; "
           "Git fallback; bundle.py ZIP/directory round trips, deterministic hash, and path/symlink rejection")
