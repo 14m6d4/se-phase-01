@@ -46,8 +46,13 @@ public class InMemoryTokenBlacklist implements TokenBlacklist {
 	}
 
 	@Override
+	public boolean isEmpty() {
+		return revokedTokens.isEmpty();
+	}
+
+	@Override
 	public boolean isRevoked(String tokenId, Instant now) {
-		if (revokedTokens.isEmpty() || tokenId == null || tokenId.isBlank()) {
+		if (revokedTokens.isEmpty() || tokenId == null || tokenId.isEmpty()) {
 			return false;
 		}
 		Instant expiresAt = revokedTokens.get(tokenId);

@@ -34,43 +34,57 @@ public class TraceResponseHeaderFilter extends OncePerRequestFilter {
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
 		throws ServletException, IOException {
-		long startNanos = System.nanoTime();
-		TraceIds ids = resolveTraceIds();
-		if (ids != null) {
-			response.setHeader(TRACE_ID_HEADER, ids.traceId());
-			response.setHeader(SPAN_ID_HEADER, ids.spanId());
-		}
-		try {
-			filterChain.doFilter(request, response);
-		} finally {
-			if (ids != null && !response.isCommitted()) {
-				if (response.getHeader(TRACE_ID_HEADER) == null) {
-					response.setHeader(TRACE_ID_HEADER, ids.traceId());
-				}
-				if (response.getHeader(SPAN_ID_HEADER) == null) {
-					response.setHeader(SPAN_ID_HEADER, ids.spanId());
-				}
-			}
-			logRequest(request, response, System.nanoTime() - startNanos);
-		}
-	}
-
-	private TraceIds resolveTraceIds() {
+		boolean logEnabled = log.isInfoEnabled() || log.isDebugEnabled();
+		String traceId = null;
+		String spanId = null;
 		if (tracer != null) {
 			Span current = tracer.currentSpan();
 			if (current != null) {
 				TraceContext context = current.context();
-				if (context != null && isPresent(context.traceId()) && isPresent(context.spanId())) {
-					return new TraceIds(context.traceId(), context.spanId());
+				if (context != null) {
+					String candidateTraceId = context.traceId();
+					String candidateSpanId = context.spanId();
+					if (isPresent(candidateTraceId) && isPresent(candidateSpanId)) {
+						traceId = candidateTraceId;
+						spanId = candidateSpanId;
+					}
 				}
 			}
 		}
-		String traceId = MDC.get("traceId");
-		String spanId = MDC.get("spanId");
-		if (isPresent(traceId) && isPresent(spanId)) {
-			return new TraceIds(traceId, spanId);
+		if (traceId == null) {
+			String mdcTraceId = MDC.get("traceId");
+			if (isPresent(mdcTraceId)) {
+				String mdcSpanId = MDC.get("spanId");
+				if (isPresent(mdcSpanId)) {
+					traceId = mdcTraceId;
+					spanId = mdcSpanId;
+				}
+			}
 		}
-		return null;
+		if (traceId == null && !logEnabled) {
+			filterChain.doFilter(request, response);
+			return;
+		}
+		long startNanos = logEnabled ? System.nanoTime() : 0L;
+		if (traceId != null) {
+			response.setHeader(TRACE_ID_HEADER, traceId);
+			response.setHeader(SPAN_ID_HEADER, spanId);
+		}
+		try {
+			filterChain.doFilter(request, response);
+		} finally {
+			if (traceId != null && !response.isCommitted()) {
+				if (response.getHeader(TRACE_ID_HEADER) == null) {
+					response.setHeader(TRACE_ID_HEADER, traceId);
+				}
+				if (response.getHeader(SPAN_ID_HEADER) == null) {
+					response.setHeader(SPAN_ID_HEADER, spanId);
+				}
+			}
+			if (logEnabled) {
+				logRequest(request, response, System.nanoTime() - startNanos);
+			}
+		}
 	}
 
 	private void logRequest(HttpServletRequest request, HttpServletResponse response, long durationNanos) {
@@ -94,9 +108,9 @@ public class TraceResponseHeaderFilter extends OncePerRequestFilter {
 	}
 
 	private static boolean isPresent(String value) {
-		return value != null && !value.isBlank();
-	}
-
-	private record TraceIds(String traceId, String spanId) {
+		if (value == null || value.isEmpty()) {
+			return false;
+		}
+		return value.charAt(0) > ' ' || !value.isBlank();
 	}
 }

@@ -149,6 +149,10 @@ public class RateLimitingFilter extends OncePerRequestFilter {
 		filterChain.doFilter(requestToPass, response);
 	}
 
+	boolean isEnabled() {
+		return enabled;
+	}
+
 	int bucketCount() {
 		return buckets.size();
 	}

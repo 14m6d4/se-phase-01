@@ -35,6 +35,7 @@ import vn.edu.uet.cinema.business.showtime.inventory.Booking;
 import vn.edu.uet.cinema.business.showtime.inventory.BookingStatus;
 import vn.edu.uet.cinema.config.ClientIpResolver;
 import vn.edu.uet.cinema.config.OpenApiConfig;
+import vn.edu.uet.cinema.config.SecurityConfig;
 
 @RestController
 @Tag(name = "Bookings", description = "Customer-owned seat holds, payment, and booking retrieval.")
@@ -124,7 +125,7 @@ class BookingController {
 	}
 
 	private static UUID customerId(Jwt jwt) {
-		return UUID.fromString(jwt.getSubject());
+		return SecurityConfig.subjectId(jwt);
 	}
 
 	record BookingRequest(@NotNull(message = "Showtime is required")

@@ -1,6 +1,7 @@
 package vn.edu.uet.cinema.config;
 
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.observation.ObservationPredicate;
 import io.micrometer.tracing.Tracer;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -18,6 +19,13 @@ class ObservabilityConfig {
 	@Bean
 	BookingMetrics bookingMetrics(ObjectProvider<MeterRegistry> meterRegistry) {
 		return new BookingMetrics(meterRegistry.getIfAvailable());
+	}
+
+	@Bean
+	ObservationPredicate disableSpringSecurityObservations() {
+		// /api/me benchmark showed SecurityFilterChain observations alone add ~50 us and ~45 KB/req; keep HTTP server
+		// and custom business metrics active while skipping internal per-filter Spring Security observation scopes.
+		return (name, context) -> !name.startsWith("spring.security.");
 	}
 
 	@Bean

@@ -1,15 +1,16 @@
 package vn.edu.uet.cinema.config;
 
 import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
 
 /**
- * Thread-safe bounded LRU cache with idle TTL eviction.
- * Uses power-of-two sharded segments for larger capacities to reduce lock contention across threads.
+ * Thread-safe bounded cache with idle TTL eviction and lock-free reads.
+ * Uses power-of-two sharded segments for larger capacities to eliminate lock contention on concurrent reads.
  * Time units of {@code ttl} and {@code timeSource} must match (for example, both nanoseconds or both milliseconds).
  */
 final class BoundedLruCache<K, V> {
@@ -34,11 +35,12 @@ final class BoundedLruCache<K, V> {
 			: Math.min(DEFAULT_SHARDS, Integer.highestOneBit(maxEntries / 8));
 		this.shards = new Shard[shardCount];
 		this.shardMask = shardCount - 1;
+		boolean trackStrictAccessOrder = shardCount == 1;
 		int baseCapacity = maxEntries / shardCount;
 		int remainder = maxEntries % shardCount;
 		for (int i = 0; i < shardCount; i++) {
 			int shardCapacity = baseCapacity + (i < remainder ? 1 : 0);
-			this.shards[i] = new Shard<>(shardCapacity, ttl, timeSource);
+			this.shards[i] = new Shard<>(shardCapacity, ttl, timeSource, trackStrictAccessOrder);
 		}
 	}
 
@@ -102,82 +104,110 @@ final class BoundedLruCache<K, V> {
 		private final int maxEntries;
 		private final long ttl;
 		private final LongSupplier timeSource;
-		private final LinkedHashMap<K, CacheEntry<V>> map;
-		private final Object lock = new Object();
+		private final boolean trackStrictAccessOrder;
+		private final AtomicLong accessClock = new AtomicLong();
+		private final ConcurrentHashMap<K, CacheEntry<V>> map;
+		private final Object evictLock = new Object();
 
-		Shard(int maxEntries, long ttl, LongSupplier timeSource) {
+		Shard(int maxEntries, long ttl, LongSupplier timeSource, boolean trackStrictAccessOrder) {
 			this.maxEntries = maxEntries;
 			this.ttl = ttl;
 			this.timeSource = timeSource;
-			this.map = new LinkedHashMap<>(Math.min(maxEntries, 256), 0.75f, true);
+			this.trackStrictAccessOrder = trackStrictAccessOrder;
+			this.map = new ConcurrentHashMap<>(Math.min(maxEntries, 256));
 		}
 
 		V get(K key) {
-			synchronized (lock) {
-				long now = timeSource.getAsLong();
-				CacheEntry<V> entry = map.get(key);
-				if (entry == null) {
-					return null;
-				}
-				if (isExpired(entry, now)) {
-					map.remove(key);
-					return null;
-				}
-				entry.lastTouched = now;
-				return entry.value;
+			long now = timeSource.getAsLong();
+			CacheEntry<V> entry = map.get(key);
+			if (entry == null) {
+				return null;
 			}
+			if (isExpired(entry, now)) {
+				map.remove(key, entry);
+				return null;
+			}
+			touch(entry, now);
+			return entry.value;
 		}
 
 		V getOrCreate(K key, Function<? super K, ? extends V> factory) {
-			synchronized (lock) {
-				long now = timeSource.getAsLong();
-				evictExpiredLocked(now);
-				CacheEntry<V> entry = map.get(key);
-				if (entry != null) {
-					entry.lastTouched = now;
+			long now = timeSource.getAsLong();
+			CacheEntry<V> entry = map.get(key);
+			if (entry != null) {
+				if (!isExpired(entry, now)) {
+					touch(entry, now);
 					return entry.value;
 				}
+				map.remove(key, entry);
+			}
+			synchronized (evictLock) {
+				now = timeSource.getAsLong();
+				entry = map.get(key);
+				if (entry != null) {
+					if (!isExpired(entry, now)) {
+						touch(entry, now);
+						return entry.value;
+					}
+					map.remove(key, entry);
+				}
 				V value = Objects.requireNonNull(factory.apply(key), "factory must not return null");
-				map.put(key, new CacheEntry<>(value, now));
-				evictOverflowLocked();
+				long seq = trackStrictAccessOrder ? accessClock.incrementAndGet() : now;
+				map.put(key, new CacheEntry<>(value, now, seq));
+				if (map.size() > maxEntries) {
+					evictIfNeededLocked(now);
+				}
 				return value;
 			}
 		}
 
 		void putIfAbsent(K key, V value) {
-			synchronized (lock) {
+			synchronized (evictLock) {
 				long now = timeSource.getAsLong();
-				evictExpiredLocked(now);
 				CacheEntry<V> existing = map.get(key);
-				if (existing != null) {
-					existing.lastTouched = now;
+				if (existing != null && !isExpired(existing, now)) {
+					touch(existing, now);
 					return;
 				}
-				map.put(key, new CacheEntry<>(value, now));
-				evictOverflowLocked();
+				long seq = trackStrictAccessOrder ? accessClock.incrementAndGet() : now;
+				map.put(key, new CacheEntry<>(value, now, seq));
+				if (map.size() > maxEntries) {
+					evictIfNeededLocked(now);
+				}
 			}
 		}
 
 		boolean remove(K key, V expectedValue) {
-			synchronized (lock) {
-				CacheEntry<V> existing = map.get(key);
-				if (existing != null && Objects.equals(existing.value, expectedValue)) {
-					map.remove(key);
-					return true;
-				}
-				return false;
+			CacheEntry<V> existing = map.get(key);
+			if (existing != null && Objects.equals(existing.value, expectedValue)) {
+				return map.remove(key, existing);
 			}
+			return false;
 		}
 
 		int size() {
-			synchronized (lock) {
-				return map.size();
-			}
+			return map.size();
 		}
 
 		int pruneExpired() {
-			synchronized (lock) {
-				return evictExpiredLocked(timeSource.getAsLong());
+			long now = timeSource.getAsLong();
+			int removed = 0;
+			Iterator<Map.Entry<K, CacheEntry<V>>> it = map.entrySet().iterator();
+			while (it.hasNext()) {
+				Map.Entry<K, CacheEntry<V>> candidate = it.next();
+				if (isExpired(candidate.getValue(), now) && map.remove(candidate.getKey(), candidate.getValue())) {
+					removed++;
+				}
+			}
+			return removed;
+		}
+
+		private void touch(CacheEntry<V> entry, long now) {
+			if (entry.lastTouched != now) {
+				entry.lastTouched = now;
+			}
+			if (trackStrictAccessOrder) {
+				entry.accessSeq = accessClock.incrementAndGet();
 			}
 		}
 
@@ -185,42 +215,52 @@ final class BoundedLruCache<K, V> {
 			return now - entry.lastTouched >= ttl;
 		}
 
-		private int evictExpiredLocked(long now) {
-			int removed = 0;
+		private void evictIfNeededLocked(long now) {
 			Iterator<Map.Entry<K, CacheEntry<V>>> it = map.entrySet().iterator();
 			while (it.hasNext()) {
-				Map.Entry<K, CacheEntry<V>> oldest = it.next();
-				if (isExpired(oldest.getValue(), now)) {
-					it.remove();
-					removed++;
-				} else {
-					// LinkedHashMap(accessOrder=true) with monotonic now inside lock keeps entries ordered by lastTouched.
-					break;
+				Map.Entry<K, CacheEntry<V>> candidate = it.next();
+				if (isExpired(candidate.getValue(), now)) {
+					map.remove(candidate.getKey(), candidate.getValue());
 				}
 			}
-			return removed;
+			while (map.size() > maxEntries) {
+				K victimKey = null;
+				CacheEntry<V> victimEntry = null;
+				for (Map.Entry<K, CacheEntry<V>> candidate : map.entrySet()) {
+					CacheEntry<V> val = candidate.getValue();
+					if (victimEntry == null || isOlder(val, victimEntry)) {
+						victimKey = candidate.getKey();
+						victimEntry = val;
+					}
+				}
+				if (victimKey == null) {
+					break;
+				}
+				map.remove(victimKey, victimEntry);
+			}
 		}
 
-		private void evictOverflowLocked() {
-			if (map.size() <= maxEntries) {
-				return;
+		private boolean isOlder(CacheEntry<V> candidate, CacheEntry<V> currentVictim) {
+			if (trackStrictAccessOrder) {
+				return candidate.accessSeq < currentVictim.accessSeq;
 			}
-			Iterator<Map.Entry<K, CacheEntry<V>>> it = map.entrySet().iterator();
-			while (map.size() > maxEntries && it.hasNext()) {
-				it.next();
-				it.remove();
+			if (candidate.lastTouched != currentVictim.lastTouched) {
+				return candidate.lastTouched < currentVictim.lastTouched;
 			}
+			return candidate.accessSeq < currentVictim.accessSeq;
 		}
 	}
 
 	private static final class CacheEntry<V> {
 
 		final V value;
-		long lastTouched;
+		volatile long lastTouched;
+		volatile long accessSeq;
 
-		CacheEntry(V value, long lastTouched) {
+		CacheEntry(V value, long lastTouched, long accessSeq) {
 			this.value = value;
 			this.lastTouched = lastTouched;
+			this.accessSeq = accessSeq;
 		}
 	}
 }

@@ -138,18 +138,32 @@ public class AccountService {
 	}
 
 	public Optional<Account> findById(UUID id) {
-		CachedAccount cached = accountCache.get(id);
-		long now = System.nanoTime();
-		if (cached != null && now - cached.cachedAtNanos() < ACCOUNT_CACHE_TTL_NANOS) {
-			return Optional.of(cached.account());
+		Account cached = getCached(id, System.nanoTime());
+		if (cached != null) {
+			return Optional.of(cached);
 		}
 		Optional<Account> loaded = accounts.findById(id);
-		loaded.ifPresent(account -> cacheAccount(account, now));
+		loaded.ifPresent(this::cacheAccount);
 		return loaded;
 	}
 
 	public Account get(UUID id) {
-		return findById(id).orElseThrow(() -> new NotFoundException("Account not found"));
+		long now = System.nanoTime();
+		Account cached = getCached(id, now);
+		if (cached != null) {
+			return cached;
+		}
+		Account loaded = accounts.findById(id).orElseThrow(() -> new NotFoundException("Account not found"));
+		cacheAccount(loaded, now);
+		return loaded;
+	}
+
+	private Account getCached(UUID id, long nowNanos) {
+		CachedAccount cached = accountCache.get(id);
+		if (cached != null && nowNanos - cached.cachedAtNanos() < ACCOUNT_CACHE_TTL_NANOS) {
+			return cached.account();
+		}
+		return null;
 	}
 
 	private void cacheAccount(Account account) {
