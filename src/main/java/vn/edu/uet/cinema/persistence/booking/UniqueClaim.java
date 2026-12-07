@@ -39,7 +39,7 @@ class UniqueClaim implements Claim {
 	private static final String INSERT_BOOKING_AND_SEATS_SQL = """
 		with ins_booking as (
 			insert into booking (id, customer_id, showtime_id, status, created_at, expires_at)
-			values (?, ?, ?, 'PENDING', ?, ?)
+			values (?, ?, ?, ?, ?, ?)
 			returning id
 		)
 		insert into booked_seat (booking_id, showtime_id, seat_id, price)
@@ -137,11 +137,12 @@ class UniqueClaim implements Claim {
 						.param(1, booking.id())
 						.param(2, booking.customerId())
 						.param(3, booking.showtimeId())
-						.param(4, createdOffset)
-						.param(5, expiresOffset)
-						.param(6, booking.showtimeId())
-						.param(7, sqlArray("uuid", seatIdArray))
-						.param(8, sqlArray("bigint", priceArray))
+						.param(4, booking.status().name())
+						.param(5, createdOffset)
+						.param(6, expiresOffset)
+						.param(7, booking.showtimeId())
+						.param(8, sqlArray("uuid", seatIdArray))
+						.param(9, sqlArray("bigint", priceArray))
 						.update();
 					return new Booking(booking.id(), booking.customerId(), booking.showtimeId(), booking.status(),
 						createdAt, expiresAt, sortedSeats);
