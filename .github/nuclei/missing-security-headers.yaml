@@ -1,0 +1,67 @@
+id: http-missing-security-headers-cinema
+info:
+  name: Missing HTTP Security Headers
+  author: security-ci
+  severity: high
+  description: Verifies that required browser-defense HTTP security headers are present on HTTP responses.
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/api/movies"
+      - "{{BaseURL}}/actuator/health"
+    matchers-condition: or
+    matchers:
+      - type: word
+        part: header
+        words:
+          - "content-security-policy:"
+        case-insensitive: true
+        negative: true
+      - type: word
+        part: header
+        words:
+          - "strict-transport-security:"
+        case-insensitive: true
+        negative: true
+      - type: word
+        part: header
+        words:
+          - "referrer-policy:"
+        case-insensitive: true
+        negative: true
+      - type: word
+        part: header
+        words:
+          - "permissions-policy:"
+        case-insensitive: true
+        negative: true
+      - type: word
+        part: header
+        words:
+          - "x-content-type-options:"
+        case-insensitive: true
+        negative: true
+      - type: word
+        part: header
+        words:
+          - "x-frame-options:"
+        case-insensitive: true
+        negative: true
+      - type: word
+        part: header
+        words:
+          - "cross-origin-embedder-policy:"
+        case-insensitive: true
+        negative: true
+      - type: word
+        part: header
+        words:
+          - "cross-origin-opener-policy:"
+        case-insensitive: true
+        negative: true
+      - type: word
+        part: header
+        words:
+          - "cross-origin-resource-policy:"
+        case-insensitive: true
+        negative: true
