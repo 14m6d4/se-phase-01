@@ -24,6 +24,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationServiceException;
+import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.Authentication;
@@ -96,7 +97,15 @@ public class SecurityConfig {
 		@Value("${springdoc.swagger-ui.enabled:true}") boolean swaggerUiEnabled,
 		@Value("${springdoc.api-docs.enabled:true}") boolean apiDocsEnabled) throws Exception {
 		AuthenticationEntryPoint unauthorized = problemJson(new BearerTokenAuthenticationEntryPoint());
-		AccessDeniedHandler forbidden = problemJson(new BearerTokenAccessDeniedHandler());
+		AccessDeniedHandler forbiddenDelegate = problemJson(new BearerTokenAccessDeniedHandler());
+		AccessDeniedHandler forbidden = (request, response, ex) -> {
+			if (SecurityContextHolder.getContext().getAuthentication() == null) {
+				unauthorized.commence(request, response,
+					new InsufficientAuthenticationException("Full authentication is required to access this resource", ex));
+			} else {
+				forbiddenDelegate.handle(request, response, ex);
+			}
+		};
 		boolean swaggerUiActive = swaggerEnabled && swaggerUiEnabled;
 		http
 			.csrf(csrf -> csrf.disable())

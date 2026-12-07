@@ -48,6 +48,7 @@ import vn.edu.uet.cinema.business.account.Role;
 @SpringBootTest(classes = AccountMeHotPathTest.TestApp.class, properties = {
 	"app.jwt.secret=p16-hotpath-test-secret-with-at-least-32-bytes",
 	"app.rate-limit.enabled=false",
+	"app.swagger.enabled=false",
 	"management.tracing.sampling.probability=1.0"
 })
 @AutoConfigureMockMvc
@@ -127,6 +128,23 @@ class AccountMeHotPathTest {
 			.andExpect(status().isUnauthorized())
 			.andExpect(header().string("Content-Type", MediaType.APPLICATION_PROBLEM_JSON_VALUE))
 			.andExpect(header().string("X-Content-Type-Options", "nosniff"));
+	}
+
+	@Test
+	void deniedDocsEndpointsReturn401WhenUnauthenticatedAnd403WhenAuthenticated() throws Exception {
+		for (String path : List.of("/swagger-ui.html", "/v3/api-docs")) {
+			mvc.perform(get(path))
+				.andExpect(status().isUnauthorized())
+				.andExpect(header().string("Content-Type", MediaType.APPLICATION_PROBLEM_JSON_VALUE))
+				.andExpect(header().exists("WWW-Authenticate"));
+		}
+
+		String customerToken = issueToken(UUID.randomUUID(), Role.CUSTOMER);
+		for (String path : List.of("/swagger-ui.html", "/v3/api-docs")) {
+			mvc.perform(get(path).header("Authorization", "Bearer " + customerToken))
+				.andExpect(status().isForbidden())
+				.andExpect(header().string("Content-Type", MediaType.APPLICATION_PROBLEM_JSON_VALUE));
+		}
 	}
 
 	private String issueToken(UUID userId, Role role) {
