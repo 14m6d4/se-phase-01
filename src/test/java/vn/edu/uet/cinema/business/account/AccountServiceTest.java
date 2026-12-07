@@ -202,6 +202,37 @@ class AccountServiceTest {
 		assertThat(hasher.matchCalls).isEqualTo(1);
 	}
 
+	@Test
+	void getCachesAccountByIdAndRefreshesOnPasswordChange() {
+		java.util.concurrent.atomic.AtomicInteger lookups = new java.util.concurrent.atomic.AtomicInteger();
+		InMemoryAccounts countingAccounts = new InMemoryAccounts(auditLogs) {
+			@Override
+			public java.util.Optional<Account> findById(UUID id) {
+				lookups.incrementAndGet();
+				return super.findById(id);
+			}
+		};
+		AccountService cached = new AccountService(countingAccounts, new PrefixHasher());
+		Account created = cached.registerCustomer("cached@example.com", "old-pass123", "Cached User");
+
+		// Freshly registered account is already warm in cache.
+		assertThat(cached.get(created.id())).isEqualTo(created);
+		assertThat(lookups).hasValue(0);
+
+		// Changing password updates cache so subsequent get/changePassword see the new hash immediately.
+		Instant now = Instant.parse("2026-12-01T10:00:00Z");
+		Account updated = cached.changePassword(created.id(), "old-pass123", "new-pass123", now);
+		assertThat(cached.get(created.id())).isEqualTo(updated);
+		assertThat(lookups).hasValue(0);
+
+		// Cold account (saved directly to repository) misses once, then hits cache on repeat reads.
+		Account cold = countingAccounts.save(new Account(UUID.randomUUID(), "cold@example.com", "hashed:pw",
+			"Cold", Role.CUSTOMER));
+		assertThat(cached.get(cold.id())).isEqualTo(cold);
+		assertThat(cached.get(cold.id())).isEqualTo(cold);
+		assertThat(lookups).hasValue(1);
+	}
+
 	private static class PrefixHasher implements PasswordHasher {
 
 		public String hash(String rawPassword) {

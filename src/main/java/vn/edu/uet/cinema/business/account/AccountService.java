@@ -2,8 +2,10 @@ package vn.edu.uet.cinema.business.account;
 
 import java.time.Instant;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import vn.edu.uet.cinema.business.NotFoundException;
 import vn.edu.uet.cinema.business.PageQuery;
 import vn.edu.uet.cinema.business.PageSlice;
@@ -14,10 +16,17 @@ import vn.edu.uet.cinema.business.audit.AuditTargetType;
 
 public class AccountService {
 
+	private static final int MAX_ACCOUNT_CACHE_ENTRIES = 8192;
+	private static final long ACCOUNT_CACHE_TTL_NANOS = 30_000_000_000L;
+
+	private record CachedAccount(Account account, long cachedAtNanos) {
+	}
+
 	private final AccountRepository accounts;
 	private final PasswordHasher passwordHasher;
 	/** Checked against when the email is unknown, so both failure paths cost one hash comparison. */
 	private final String dummyHash;
+	private final Map<UUID, CachedAccount> accountCache = new ConcurrentHashMap<>();
 
 	public AccountService(AccountRepository accounts, PasswordHasher passwordHasher) {
 		this.accounts = accounts;
@@ -31,8 +40,10 @@ public class AccountService {
 		if (accounts.existsByEmail(normalizedEmail)) {
 			throw new EmailTakenException();
 		}
-		return accounts.save(new Account(UUID.randomUUID(), normalizedEmail, passwordHasher.hash(password),
+		Account saved = accounts.save(new Account(UUID.randomUUID(), normalizedEmail, passwordHasher.hash(password),
 			fullName.strip(), Role.CUSTOMER));
+		cacheAccount(saved);
+		return saved;
 	}
 
 	/**
@@ -48,11 +59,13 @@ public class AccountService {
 			if (admin.role() != Role.ADMIN) {
 				throw new IllegalStateException("Configured admin email belongs to a " + admin.role() + " account");
 			}
+			cacheAccount(admin);
 			return;
 		}
 		try {
-			accounts.save(new Account(UUID.randomUUID(), normalizedEmail, passwordHasher.hash(password),
+			Account saved = accounts.save(new Account(UUID.randomUUID(), normalizedEmail, passwordHasher.hash(password),
 				"Administrator", Role.ADMIN));
+			cacheAccount(saved);
 		} catch (EmailTakenException alreadyCreatedByAnotherInstance) {
 			// Several instances starting together: whoever inserts first wins, that's fine.
 		}
@@ -66,17 +79,21 @@ public class AccountService {
 		}
 		Account admin = new Account(UUID.randomUUID(), normalizedEmail, passwordHasher.hash(password),
 			fullName.strip(), Role.ADMIN);
+		Account saved;
 		if (actorId == null) {
-			return accounts.save(admin);
+			saved = accounts.save(admin);
+		} else {
+			Instant timestamp = now != null ? now : Instant.now();
+			String details = AuditDetails.builder()
+				.put("email", admin.email())
+				.put("fullName", admin.fullName())
+				.toJson();
+			AuditLog auditLog = AuditLog.of(actorId, AuditAction.ADMIN_CREATED, AuditTargetType.ACCOUNT,
+				admin.id(), details, timestamp);
+			saved = accounts.save(admin, auditLog);
 		}
-		Instant timestamp = now != null ? now : Instant.now();
-		String details = AuditDetails.builder()
-			.put("email", admin.email())
-			.put("fullName", admin.fullName())
-			.toJson();
-		AuditLog auditLog = AuditLog.of(actorId, AuditAction.ADMIN_CREATED, AuditTargetType.ACCOUNT,
-			admin.id(), details, timestamp);
-		return accounts.save(admin, auditLog);
+		cacheAccount(saved);
+		return saved;
 	}
 
 	/** Lists database-managed Admin accounts with pagination (S4). */
@@ -96,13 +113,17 @@ public class AccountService {
 		}
 		Account updated = new Account(account.id(), account.email(), passwordHasher.hash(newPassword),
 			account.fullName(), account.role());
+		Account saved;
 		if (account.role() == Role.ADMIN) {
 			Instant timestamp = now != null ? now : Instant.now();
 			AuditLog auditLog = AuditLog.of(account.id(), AuditAction.ADMIN_PASSWORD_CHANGED, AuditTargetType.ACCOUNT,
 				account.id(), AuditDetails.emptyJson(), timestamp);
-			return accounts.update(updated, auditLog);
+			saved = accounts.update(updated, auditLog);
+		} else {
+			saved = accounts.update(updated);
 		}
-		return accounts.update(updated);
+		cacheAccount(saved);
+		return saved;
 	}
 
 	public Account authenticate(String email, String password) {
@@ -117,7 +138,25 @@ public class AccountService {
 	}
 
 	public Account get(UUID id) {
-		return accounts.findById(id).orElseThrow(() -> new NotFoundException("Account not found"));
+		CachedAccount cached = accountCache.get(id);
+		long now = System.nanoTime();
+		if (cached != null && now - cached.cachedAtNanos() < ACCOUNT_CACHE_TTL_NANOS) {
+			return cached.account();
+		}
+		Account loaded = accounts.findById(id).orElseThrow(() -> new NotFoundException("Account not found"));
+		cacheAccount(loaded, now);
+		return loaded;
+	}
+
+	private void cacheAccount(Account account) {
+		cacheAccount(account, System.nanoTime());
+	}
+
+	private void cacheAccount(Account account, long nowNanos) {
+		if (accountCache.size() >= MAX_ACCOUNT_CACHE_ENTRIES) {
+			accountCache.clear();
+		}
+		accountCache.put(account.id(), new CachedAccount(account, nowNanos));
 	}
 
 	private static String normalize(String email) {
