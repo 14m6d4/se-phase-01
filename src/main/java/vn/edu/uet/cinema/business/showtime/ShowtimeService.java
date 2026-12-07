@@ -89,7 +89,7 @@ public class ShowtimeService {
 			saved = showtimes.save(showtime, auditLog);
 		}
 		invalidateListCache();
-		if (saved.status() == ShowtimeStatus.SCHEDULED) {
+		if (actorId != null && saved.status() == ShowtimeStatus.SCHEDULED) {
 			scheduledCache.put(saved.id(), saved);
 		}
 		return saved;
